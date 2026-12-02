@@ -1552,6 +1552,7 @@ document.addEventListener('click', async (e) => {
     if (typeof repWorked === 'string') try { repWorked = JSON.parse(repWorked); } catch(e) {}
     let exercises = lesson.exercises;
     if (typeof exercises === 'string') try { exercises = JSON.parse(exercises); } catch(e) {}
+    reviewExercises = Array.isArray(exercises) ? exercises : [];
     let categories = lesson.exercise_categories_addressed || [];
 
     // Build overlay
@@ -1574,11 +1575,7 @@ document.addEventListener('click', async (e) => {
     // Exercises (editable)
     html += '<div class="section-label" style="margin-top: 1rem;">Exercises</div>';
     const exText = Array.isArray(exercises) && exercises.length > 0
-        ? exercises.map((ex, i) => {
-            const name = ex.name || ex.Name || ('Exercise ' + (i+1));
-            const purpose = ex.functional_purpose || ex.purpose || '';
-            return name + (purpose ? ' : ' + purpose : '');
-          }).join('\n')
+        ? exercises.map(exerciseLine).join('\n')
         : '';
     html += '<textarea class="log-edit-field" data-field="exercises" data-is-exercises="true" style="width: 100%; min-height: 80px; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius); font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical;">' + escapeHtml(exText) + '</textarea>';
     html += '<p style="font-size: 11px; color: var(--text-muted); margin-top: 0.2rem;">One exercise per line. Format: Name : Functional purpose</p>';
@@ -1624,6 +1621,60 @@ function closeLogReview() {
     document.body.style.overflow = '';
 }
 
+// The review form shows only each exercise's name and purpose. These keep the
+// rest (pattern, category, repertoire connection) when the form is saved.
+let reviewExercises = [];
+
+function exerciseLine(ex, i) {
+    const name = ex.name || ex.Name || ('Exercise ' + (i+1));
+    const purpose = ex.functional_purpose || ex.purpose || '';
+    return name + (purpose ? ' : ' + purpose : '');
+}
+
+function mergeExerciseLines(text, originals) {
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+    const used = new Set();
+    const result = new Array(lines.length);
+    const parsed = lines.map(line => {
+        const at = line.indexOf(' : ');
+        return at === -1 ? { name: line, purpose: '' }
+            : { name: line.slice(0, at).trim(), purpose: line.slice(at + 3).trim() };
+    });
+    const nameOf = o => (o.name || o.Name || '').trim();
+    const purposeOf = o => (o.functional_purpose || o.purpose || '').trim();
+
+    // Each pass claims originals for lines no earlier pass matched.
+    function pass(matches, build) {
+        lines.forEach((line, i) => {
+            if (result[i]) return;
+            const j = originals.findIndex((o, k) => !used.has(k) && matches(i, o, k));
+            if (j === -1) return;
+            used.add(j);
+            result[i] = build(i, originals[j]);
+        });
+    }
+    const edited = (i, o) => {
+        const obj = Object.assign({}, o, { name: parsed[i].name });
+        delete obj.Name;
+        delete obj.purpose;
+        delete obj.functional_purpose;
+        if (parsed[i].purpose) obj.functional_purpose = parsed[i].purpose;
+        return obj;
+    };
+    pass((i, o, k) => exerciseLine(o, k).trim() === lines[i], (i, o) => o);
+    pass((i, o) => nameOf(o) === parsed[i].name, edited);
+    pass((i, o) => parsed[i].purpose && purposeOf(o) === parsed[i].purpose, edited);
+    // Both name and purpose reworded: same position, if no lines were added or removed.
+    if (lines.length === originals.length) pass((i, o, k) => k === i, edited);
+
+    return lines.map((line, i) => {
+        if (result[i]) return result[i];
+        const obj = { name: parsed[i].name };
+        if (parsed[i].purpose) obj.functional_purpose = parsed[i].purpose;
+        return obj;
+    });
+}
+
 async function saveLogEdits(lessonId, andApprove) {
     const body = document.getElementById('log-review-body');
     const updates = {};
@@ -1640,13 +1691,7 @@ async function saveLogEdits(lessonId, andApprove) {
                 .filter(Boolean);
             updates[field] = JSON.stringify(items);
         } else if (ta.dataset.isExercises === 'true') {
-            // Parse "Name : Purpose" lines back to exercise objects
-            const items = val.split('\n').filter(line => line.trim()).map(line => {
-                const parts = line.split(' : ');
-                const obj = { name: parts[0].trim() };
-                if (parts[1]) obj.functional_purpose = parts[1].trim();
-                return obj;
-            });
+            const items = mergeExerciseLines(val, reviewExercises);
             updates[field] = JSON.stringify(items);
         } else {
             updates[field] = val;

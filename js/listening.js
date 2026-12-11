@@ -59,6 +59,8 @@
   .lst .lst-listen { font-size: 12px; color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); margin-left: 0.4rem; }
   .lst .lst-tag { display: inline-block; font-size: 11px; padding: 0.05rem 0.45rem; border-radius: 9px; background: var(--ground); border: 1px solid var(--line); color: var(--muted); margin-left: 0.35rem; vertical-align: 1px; }
   .lst .lst-tag.new { background: var(--student-soft); color: var(--ink); }
+  .lst .lst-tag.by.t { border-color: var(--teacher, var(--line)); }
+  .lst .lst-tag.by.s { border-color: var(--student, var(--line)); }
   .lst .lst-tag.jury { background: var(--teacher-soft); color: var(--ink); }
   .lst .lst-marks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin-top: 0.4rem; align-items: center; }
   .lst .lst-side { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
@@ -163,7 +165,9 @@
       const sub = [item.composer, item.work, item.language].filter(Boolean).map(esc).join(' · ');
       const quiet = [item.era, item.tempo, item.recording].filter(Boolean).map(esc).join(' · ');
       let tags = '';
-      if (item.source === 'student') tags += '<span class="lst-tag">' + (T ? "Student's find" : 'Your find') + '</span>';
+      // Who suggested it, on every piece.
+      const by = item.source === 'student' ? (T ? (o.firstName || 'Student') : 'you') : (T ? 'you' : 'Prof. G');
+      tags += '<span class="lst-tag by ' + (item.source === 'student' ? 's' : 't') + '">Suggested by ' + esc(by) + '</span>';
       if (T && item.source === 'student' && !r(item, 'teacher').vote) tags += '<span class="lst-tag new">New</span>';
       if (item.jury_slot) tags += '<span class="lst-tag jury">For jury: ' + esc(item.jury_slot) + '</span>';
       if (item.repertoire_id) tags += '<span class="lst-tag jury">In repertoire</span>';

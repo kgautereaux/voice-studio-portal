@@ -1265,7 +1265,7 @@ async function renderStudentsHub() {
             flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + escapeHtml(f) + '</p>').join('') +
             (reflAfter && reflAfter.risk_taken ? '<p style="font-size: 13.5px;"><strong>Risk taken:</strong> ' + escapeHtml(reflAfter.risk_taken) + '</p>' : '') +
             juryHtml +
-            '<details class="lst-hub" data-student-id="' + s.id + '" data-pk="' + (programKeyFor(s) || '') + '" style="margin-top: 1.3rem;">' +
+            '<details class="lst-hub" data-student-id="' + s.id + '" data-pk="' + (programKeyFor(s) || '') + '" data-first="' + escapeHtml((s.name || '').split(' ')[0]) + '" style="margin-top: 1.3rem;">' +
             '<summary style="cursor: pointer; font-size: 13px; font-weight: 600;">Listening list</summary><div class="lst-mount" style="margin-top: 0.6rem;"></div></details>' +
             anHtml +
             '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Semester goals</h3>' +
@@ -1302,7 +1302,7 @@ function wireHubHandlers() {
         d.dataset.mounted = '1';
         Listening.mount(d.querySelector('.lst-mount'), {
             sb, studentId: d.dataset.studentId, role: 'teacher',
-            programKey: d.dataset.pk || null, toast: showToast,
+            programKey: d.dataset.pk || null, firstName: d.dataset.first || '', toast: showToast,
         });
     }, true);
     container.addEventListener('click', async e => {

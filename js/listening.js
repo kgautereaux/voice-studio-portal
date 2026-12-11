@@ -146,7 +146,9 @@
 
     function voteButtons(item, role) {
       const cur = r(item, role).vote;
-      const mine = role === me && !o.readOnly;
+      // In the teacher's view-as-student preview (readOnly) the student's buttons
+      // still show, disabled, so the preview matches what the student sees.
+      const mine = role === me;
       if (!mine) {
         const lbl = (VOTES.find(v => v[0] === cur) || [null, 'Not marked yet'])[1];
         return '<span class="mark">' + esc(lbl) + '</span>';
@@ -178,8 +180,11 @@
       else if (!T) {
         h += '<label class="lst-side"><input type="checkbox" data-act="listened" data-id="' + item.id + '"' +
           (mineR.listened ? ' checked' : '') + (o.readOnly ? ' disabled' : '') + '> Listened</label>';
+        h += '<label class="lst-side"><input type="checkbox" data-act="sung" data-id="' + item.id + '"' +
+          (mineR.sung_before ? ' checked' : '') + (o.readOnly ? ' disabled' : '') + '> I\'ve sung it before</label>';
       } else {
-        h += '<span class="lst-sub">' + (r(item, 'student').listened ? 'Listened' : 'Not listened yet') + '</span>';
+        const sr = r(item, 'student');
+        h += '<span class="lst-sub">' + (sr.listened ? 'Listened' : 'Not listened yet') + (sr.sung_before ? ' · Has sung it before' : '') + '</span>';
       }
       const sideS = '<span class="lst-side"><span class="lst-who s">' + (T ? 'Student' : 'You') + '</span>' + voteButtons(item, 'student') + '</span>';
       const sideT = '<span class="lst-side"><span class="lst-who t">' + (T ? 'You' : 'Prof. G') + '</span>' + voteButtons(item, 'teacher') + '</span>';
@@ -368,7 +373,7 @@
 
     async function saveResp(itemId, patch) {
       const cur = (S.resp[itemId] || {})[me] || {};
-      const rec = Object.assign({ item_id: itemId, role: me, listened: !!cur.listened, vote: cur.vote || null, note: cur.note || null },
+      const rec = Object.assign({ item_id: itemId, role: me, listened: !!cur.listened, sung_before: !!cur.sung_before, vote: cur.vote || null, note: cur.note || null },
         patch, { updated_at: new Date().toISOString() });
       const { data, error } = await o.sb.from('listening_responses').upsert(rec, { onConflict: 'item_id,role' }).select().single();
       if (error) { o.toast('Error: ' + error.message); return false; }
@@ -467,6 +472,7 @@
       const t = e.target;
       if (o.readOnly) return;
       if (t.dataset.act === 'listened') { if (await saveResp(t.dataset.id, { listened: t.checked })) render(); }
+      if (t.dataset.act === 'sung') { if (await saveResp(t.dataset.id, { sung_before: t.checked })) render(); }
       else if (t.dataset.act === 'note') { if (await saveResp(t.dataset.id, { note: t.value.trim() || null })) o.toast('Note saved'); }
     });
 

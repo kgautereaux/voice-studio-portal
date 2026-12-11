@@ -73,7 +73,8 @@
    ['I2', 'student', true, 'maybe', null], ['I2', 'teacher', false, 'no', 'Let us save this one for next year.'],
    ['I3', 'student', true, 'yes', null], ['I3', 'teacher', false, 'yes', null],
    ['I5', 'student', true, null, null], ['I6', 'teacher', false, 'yes', 'Good English song for the jury.']]
-    .forEach(([item_id, role, listened, vote, note]) => db.listening_responses.push({ id: uid(), item_id, role, listened, vote, note }));
+    .forEach(([item_id, role, listened, vote, note]) => db.listening_responses.push({ id: uid(), item_id, role, listened, vote, note,
+      sung_before: item_id === 'I3' && role === 'student' }));
 
   function Q(table) {
     let rows = null, filters = [], order = null, single = false, op = 'select', payload = null, conflict = null;

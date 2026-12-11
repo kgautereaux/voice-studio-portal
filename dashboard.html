@@ -6,6 +6,7 @@
 <title>Voice Studio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/listening.js"></script>
+<script src="js/book.js"></script>
 <style>
   :root {
     --ground: #faf9f7;
@@ -390,14 +391,10 @@
   <section class="page" id="page-repertoire">
     <h1>Repertoire</h1>
     <div class="loop">
-      <div class="panel neutral">
-        <h2>Active pieces</h2>
+      <div class="panel neutral" style="grid-column: 1 / -1;">
+        <h2>Your repertoire</h2>
         <p class="meta">Tap a segment on a piece's rail to update its learning phase.</p>
-        <div id="rep-list"><p class="meta">No repertoire tracked yet.</p></div>
-        <details class="full-plan" id="past-rep-details" hidden>
-          <summary>Past repertoire</summary>
-          <div id="past-rep-list"></div>
-        </details>
+        <div id="book-mount"><p class="meta">Loading...</p></div>
       </div>
       <div class="panel student" style="grid-column: 1 / -1;">
         <p class="eyebrow student">Your voice in the rep list</p>
@@ -1033,48 +1030,15 @@ const PHASES = [
 ];
 const STATUS_LABELS = { assigned: ['Assigned', 'as'], in_progress: ['In progress', 'ip'], performance_ready: ['Performance ready', 'pr'] };
 
+let book = null;
 function renderRepertoire() {
-  const wrap = document.getElementById('rep-list');
-  if (!D.rep.length) { wrap.innerHTML = '<p class="meta">No repertoire tracked yet.</p>'; }
-  else {
-    wrap.innerHTML = D.rep.map(r => {
-      const phaseIdx = Math.max(0, PHASES.findIndex(p => p[0] === r.learning_phase));
-      const [stLabel, stClass] = STATUS_LABELS[r.status] || [r.status, 'as'];
-      const due = r.timeline ? ' · due ' + fmtDate(r.timeline) : '';
-      const sheet = r.sheet_music_url && /^https?:/i.test(r.sheet_music_url)
-        ? ` · <a href="${escapeHtml(r.sheet_music_url)}" target="_blank" rel="noopener">sheet music</a>` : '';
-      const segs = PHASES.map((p, i) => {
-        const cls = i < phaseIdx ? 'ph done' : (i === phaseIdx ? 'ph cur' : 'ph');
-        return `<button type="button" class="${cls}" data-rep="${r.id}" data-idx="${i}" aria-label="${p[1]}"></button>`;
-      }).join('');
-      return `<div class="rep-card">
-        <div class="rep-head"><strong>${escapeHtml(r.title)}</strong><span class="rep-status ${stClass}">${stLabel}</span></div>
-        <p class="rep-sub">${escapeHtml(r.composer || '')}${due}${sheet}</p>
-        <div class="phase-rail" role="group" aria-label="Learning phase, tap where you are">${segs}</div>
-        <p class="rep-phase">${PHASES[phaseIdx][1]} · phase ${phaseIdx + 1} of 6</p>
-      </div>`;
-    }).join('');
-    wrap.querySelectorAll('.phase-rail .ph').forEach(seg => {
-      seg.addEventListener('click', async () => {
-        if (readOnly()) { showToast('Read-only view: changes are disabled.'); return; }
-        const idx = parseInt(seg.dataset.idx, 10);
-        const { error } = await sb.from('repertoire')
-          .update({ learning_phase: PHASES[idx][0] })
-          .eq('id', seg.dataset.rep).eq('student_id', dataStudentId());
-        if (error) { showToast('Error: ' + error.message); return; }
-        showToast('Saved: ' + PHASES[idx][1]);
-        await loadAll();
-        renderAll();
-        showPage('repertoire');
-      });
-    });
-  }
-  const past = document.getElementById('past-rep-details');
-  if (D.pastRep.length) {
-    past.hidden = false;
-    document.getElementById('past-rep-list').innerHTML =
-      '<p class="meta">' + D.pastRep.map(r => escapeHtml(r.title)).join(' · ') + '</p>';
-  } else past.hidden = true;
+  if (book) { book.refresh(); return; }
+  book = Book.mount(document.getElementById('book-mount'), {
+    sb, studentId: dataStudentId(), role: 'student', readOnly: readOnly(),
+    programKey: Listening.programKeyFor(D.student && D.student.degree_program),
+    toast: showToast,
+    onChange: async () => { await loadAll(); renderDashboard(); },
+  });
 }
 
 let listening = null;

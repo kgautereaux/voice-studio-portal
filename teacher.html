@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/listening.js"></script>
+<script src="js/book.js"></script>
 <style>
   :root {
     --ground: #faf9f7;
@@ -1228,45 +1229,9 @@ async function renderStudentsHub() {
         if (weekAvg) snapParts.push('condition ' + weekAvg.toFixed(1) + '/5');
         const snap = snapParts.join(' · ') + (flags.length ? ' · <span class="flag">' + flags.length + (flags.length === 1 ? ' flag' : ' flags') + '</span>' : '');
 
-        // Jury plan
-        const plan = jplans.find(p => p.student_id === s.id && p.semester === 'Fall 2026');
-        let juryHtml = '';
-        if (plan) {
-            const slots = JURY_SLOTS[plan.program_key] || ['Selection 1', 'Selection 2', 'Selection 3'];
-            const sels = jsels.filter(x => x.jury_plan_id === plan.id);
-            const filled = slots.filter(sl => sels.some(x => x.requirement_slot === sl && x.status === 'accepted')).length;
-            juryHtml += '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Repertoire · ' + filled + ' of ' + slots.length + ' jury slots filled</h3>';
-            juryHtml += '<p class="meta" style="margin: 0 0 0.5rem;">' + escapeHtml(plan.program_key.replace(/_/g, ' ')) + (plan.jury_date ? ' · jury ' + formatShortDate(plan.jury_date) : '') + (plan.notes ? ' · ' + escapeHtml(plan.notes) : '') + '</p>';
-            slots.forEach((sl, slotIdx) => {
-                const sel = sels.find(x => x.requirement_slot === sl && x.status === 'accepted');
-                const fid = 'sf-' + plan.id + '-' + slotIdx;
-                juryHtml += '<div class="slot' + (sel ? '' : ' empty') + '">';
-                juryHtml += '<span class="req">' + escapeHtml(sl) + '</span>';
-                if (sel) {
-                    const rr = (repBy[s.id] || []).find(r => r.title && sel.title && r.title.toLowerCase() === sel.title.toLowerCase());
-                    const pi = rr ? Math.max(0, DESK_PHASES.findIndex(p => p[0] === rr.learning_phase)) : null;
-                    juryHtml += '<span class="piece">"' + escapeHtml(sel.title) + '"' + (sel.composer ? ' (' + escapeHtml(sel.composer) + ')' : '') + '</span>';
-                    if (pi != null) juryHtml += deskRail(pi) + '<span class="phase">' + DESK_PHASES[pi][1] + '</span>';
-                    juryHtml += '<button class="btn ghost slot-open" data-fid="' + fid + '">Change</button>';
-                    juryHtml += '<div class="slot-form" id="' + fid + '"><input type="text" class="sf-t" value="' + escapeHtml(sel.title) + '" placeholder="Title"><input type="text" class="sf-c" value="' + escapeHtml(sel.composer || '') + '" placeholder="Composer or show"><button class="btn teacher-bg slot-change" data-sel-id="' + sel.id + '" data-fid="' + fid + '">Replace</button><button class="btn ghost slot-clear" data-sel-id="' + sel.id + '">Clear slot</button></div>';
-                } else {
-                    juryHtml += '<button class="btn ghost slot-open" data-fid="' + fid + '">Assign piece</button>';
-                    juryHtml += '<div class="slot-form" id="' + fid + '"><input type="text" class="sf-t" placeholder="Title"><input type="text" class="sf-c" placeholder="Composer or show"><button class="btn teacher-bg slot-assign" data-plan-id="' + plan.id + '" data-slot="' + escapeHtml(sl) + '" data-fid="' + fid + '">Assign</button></div>';
-                }
-                juryHtml += '</div>';
-            });
-            const pool = sels.filter(x => x.status === 'proposed');
-            if (pool.length) {
-                juryHtml += '<p class="pool">Proposed: ' + pool.map(x =>
-                    '"' + escapeHtml(x.title) + '" <button class="btn ghost slot-accept" data-sel-id="' + x.id + '" style="font-size: 11px; padding: 0.15rem 0.5rem;">Accept into slot</button>').join(' · ') + '</p>';
-            }
-        } else {
-            const pk = programKeyFor(s);
-            juryHtml += '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Repertoire</h3>';
-            juryHtml += pk
-                ? '<button class="btn teacher-bg plan-start" data-student-id="' + s.id + '" data-pk="' + pk + '">Start Fall 2026 jury plan (' + pk.replace(/_/g, ' ') + ')</button>'
-                : '<p class="meta">No jury requirements mapped for ' + escapeHtml(s.degree_program || 'this program') + '.</p>';
-        }
+        // Repertoire book + jury layer (js/book.js), mounted when the row opens
+        const juryHtml = '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Repertoire</h3>' +
+            '<div class="book-mount" data-student-id="' + s.id + '" data-pk="' + (programKeyFor(s) || '') + '" data-first="' + escapeHtml((s.name || '').split(' ')[0]) + '"><p class="meta">Loading...</p></div>';
 
         // Analytics
         let anHtml = '';
@@ -1345,47 +1310,15 @@ function wireHubHandlers() {
         if (t.closest('.roster-head') && !t.closest('button.btn')) {
             const row = t.closest('.roster-row');
             if (row && !row.closest('details')) row.classList.toggle('open');
+            const bm = row && row.querySelector('.book-mount');
+            if (bm && row.classList.contains('open') && !bm.dataset.mounted) {
+                bm.dataset.mounted = '1';
+                Book.mount(bm, { sb, studentId: bm.dataset.studentId, role: 'teacher',
+                    programKey: bm.dataset.pk || null, firstName: bm.dataset.first, toast: showToast });
+            }
             return;
         }
-        if (t.classList.contains('slot-open')) {
-            const f = document.getElementById(t.dataset.fid);
-            if (f) f.classList.toggle('open');
-        } else if (t.classList.contains('slot-assign') || t.classList.contains('slot-change')) {
-            const f = document.getElementById(t.dataset.fid);
-            const title = f.querySelector('.sf-t').value.trim();
-            if (!title) { showToast('Enter a title.'); return; }
-            const composer = f.querySelector('.sf-c').value.trim() || null;
-            let error;
-            if (t.classList.contains('slot-assign')) {
-                ({ error } = await sb.from('jury_selections').insert({
-                    jury_plan_id: t.dataset.planId, requirement_slot: t.dataset.slot,
-                    title, composer, status: 'accepted', proposed_by: 'teacher' }));
-            } else {
-                ({ error } = await sb.from('jury_selections').update({ title, composer }).eq('id', t.dataset.selId));
-            }
-            if (error) { showToast('Error: ' + error.message); return; }
-            showToast(t.classList.contains('slot-assign') ? 'Assigned' : 'Changed');
-            renderStudentsHub();
-        } else if (t.classList.contains('slot-clear')) {
-            const { error } = await sb.from('jury_selections').update({ status: 'dropped' }).eq('id', t.dataset.selId);
-            if (error) { showToast('Error: ' + error.message); return; }
-            showToast('Slot cleared');
-            renderStudentsHub();
-        } else if (t.classList.contains('slot-accept')) {
-            const slot = prompt('Which requirement slot does this piece fill? (exactly as listed)');
-            if (!slot) return;
-            const { error } = await sb.from('jury_selections').update({ status: 'accepted', requirement_slot: slot.trim() }).eq('id', t.dataset.selId);
-            if (error) { showToast('Error: ' + error.message); return; }
-            showToast('Accepted into slot');
-            renderStudentsHub();
-        } else if (t.classList.contains('plan-start')) {
-            const { error } = await sb.from('jury_plans').insert({
-                student_id: t.dataset.studentId, program_key: t.dataset.pk,
-                semester: 'Fall 2026', status: 'planning', jury_date: '2026-12-05' });
-            if (error) { showToast('Error: ' + error.message); return; }
-            showToast('Jury plan started');
-            renderStudentsHub();
-        } else if (t.classList.contains('goals-save')) {
+        if (t.classList.contains('goals-save')) {
             const ta = container.querySelector('textarea.goals-text[data-student-id="' + t.dataset.studentId + '"]');
             const { error } = await sb.from('students').update({ goals: ta.value }).eq('id', t.dataset.studentId);
             if (error) { showToast('Error: ' + error.message); return; }

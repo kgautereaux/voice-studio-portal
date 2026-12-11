@@ -489,6 +489,7 @@
 
 <script src="js/listening.js"></script>
 <script src="js/listening-demo.js"></script>
+<script src="js/book.js"></script>
 <script>
   document.querySelectorAll('[data-page]').forEach(el => {
     el.addEventListener('click', () => {
@@ -756,10 +757,12 @@
       (d.ask ? '<div class="ask"><b>They ask:</b> ' + d.ask + '</div>' : '') +
       d.flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + f + '</p>').join('') +
 
-      '<h3 style="font-size: 13px; margin: 1.1rem 0 0.4rem;">Repertoire · ' + filled + ' of ' + d.slots.length + ' jury slots filled</h3>' +
-      '<p class="meta" style="margin: 0 0 0.5rem;">' + d.prog + '</p>' +
-      '<div class="slots">' + d.slots.map(slotHtml).join('') + '</div>' +
-      (d.pool ? '<p class="pool">' + d.pool + '</p>' : '') +
+      (/^MM/.test(d.prog)
+        ? '<h3 style="font-size: 13px; margin: 1.1rem 0 0.4rem;">Repertoire</h3><div class="book-mount" data-first="' + d.name.split(' ')[0] + '"></div>'
+        : '<h3 style="font-size: 13px; margin: 1.1rem 0 0.4rem;">Repertoire · ' + filled + ' of ' + d.slots.length + ' jury slots filled</h3>' +
+          '<p class="meta" style="margin: 0 0 0.5rem;">' + d.prog + '</p>' +
+          '<div class="slots">' + d.slots.map(slotHtml).join('') + '</div>' +
+          (d.pool ? '<p class="pool">' + d.pool + '</p>' : '')) +
 
       (/^MM/.test(d.prog) ? '<details class="lst-hub" style="margin-top: 1.3rem;"><summary style="cursor: pointer; font-size: 13px; font-weight: 600;">Listening list</summary><div class="lst-mount" style="margin-top: 0.6rem;"></div></details>' : '') +
 
@@ -798,7 +801,17 @@
 
   // Roster expand (header click only)
   document.querySelectorAll('.roster-head').forEach(h => {
-    h.addEventListener('click', () => h.closest('.roster-row').classList.toggle('open'));
+    h.addEventListener('click', () => {
+      const row = h.closest('.roster-row');
+      row.classList.toggle('open');
+      // Repertoire book (in-memory only, fictional data), mounted when first opened
+      const bm = row.querySelector('.book-mount');
+      if (bm && row.classList.contains('open') && !bm.dataset.mounted) {
+        bm.dataset.mounted = '1';
+        Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
+          programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast });
+      }
+    });
   });
 
   // Goals save

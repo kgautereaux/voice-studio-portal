@@ -21,7 +21,39 @@
     ],
     students: [{ id: STUDENT, playlist_url: 'https://open.spotify.com/' }],
     jury_plans: [], jury_selections: [], repertoire: [],
+    jury_terms: [
+      { semester: 'Fall 2026', starts_on: '2026-09-01', ends_on: '2026-12-18', jury_date: '2026-12-05', makeup_date: '2027-02-10' },
+      { semester: 'Spring 2027', starts_on: '2027-01-19', ends_on: '2027-05-14', jury_date: null, makeup_date: null },
+    ],
+    repertoire_events: [], jury_comments: [],
   };
+  // Fictional repertoire book. Dates are relative to today so the states stay
+  // meaningful whenever the demo is opened.
+  const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+  [['R1', 'Vedrai, carino', 'W. A. Mozart (Don Giovanni)', 'performance_ready', 'in_progress'],
+   ['R2', 'The Salley Gardens', 'arr. Benjamin Britten', 'performance_ready', 'in_progress'],
+   ['R3', 'Mandoline', 'Claude Debussy', 'melody_text_rhythm', 'in_progress'],
+   ['R4', 'Will He Like Me?', 'Jerry Bock (She Loves Me)', null, 'in_progress'],
+   ['R5', 'Sure on this shining night', 'Samuel Barber', 'performance_ready', 'in_progress'],
+   ['R6', 'Caro mio ben', 'Tommaso Giordani', 'performance_ready', 'shelved']]
+    .forEach(([id, title, composer, learning_phase, status]) => db.repertoire.push({ id, student_id: STUDENT, title, composer, learning_phase, status, created_at: ago(120),
+      sheet_music_url: ['R1', 'R3'].includes(id) ? 'https://example.com/demo-score.pdf' : null }));
+  [['R1', 7], ['R1', 14], ['R1', 21], ['R2', 10], ['R3', 3], ['R3', 17], ['R5', 80], ['R6', 200]]
+    .forEach(([repertoire_id, n]) => db.repertoire_events.push({ id: uid(), repertoire_id, student_id: STUDENT, event_date: ago(n), kind: 'lesson' }));
+  db.jury_plans.push(
+    { id: 'P1', student_id: STUDENT, semester: 'Fall 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-12-05', outcome: 'juried', average_grade: 94.5 },
+    { id: 'P2', student_id: STUDENT, semester: 'Spring 2027', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: null });
+  db.jury_selections.push(
+    { id: 'J1', jury_plan_id: 'P1', requirement_slot: 'Operatic aria', title: 'Vedrai, carino', status: 'accepted' },
+    { id: 'J2', jury_plan_id: 'P1', requirement_slot: 'Art song 1', title: 'The Salley Gardens', status: 'accepted' },
+    { id: 'J3', jury_plan_id: 'P2', requirement_slot: 'Art song 1', title: 'Mandoline', composer: 'Claude Debussy', status: 'accepted' },
+    { id: 'J4', jury_plan_id: 'P2', requirement_slot: null, title: 'Will He Like Me?', status: 'proposed' });
+  db.repertoire_events.push(
+    { id: uid(), repertoire_id: 'R1', student_id: STUDENT, event_date: '2026-12-05', kind: 'jury', jury_plan_id: 'P1' },
+    { id: uid(), repertoire_id: 'R2', student_id: STUDENT, event_date: '2026-12-05', kind: 'jury', jury_plan_id: 'P1' });
+  db.jury_comments.push(
+    { id: uid(), jury_plan_id: 'P1', juror: 'Demo Juror A', comment: 'Vedrai: a warm, easy line. Keep the tempo moving in the second verse.\n\nSalley Gardens: lovely plain storytelling. Let the last phrase float.', sort_order: 0 },
+    { id: uid(), jury_plan_id: 'P1', juror: 'Demo Juror B', comment: 'Clear Italian and a settled breath. Explore more color in the English song.', sort_order: 1 });
   const items = [
     ['Opera and operetta arias', 'Vedrai, carino', 'W. A. Mozart', 'Don Giovanni', 'Italian', 'Classical', 'Moderate', 'Short, tender, and in the middle of the voice. A good first Mozart aria.', 'teacher'],
     ['Opera and operetta arias', 'O mio babbino caro', 'Giacomo Puccini', 'Gianni Schicchi', 'Italian', 'Late Romantic', 'Slow', 'One long line that floats up to the top. Listen for how little effort the climb takes.', 'teacher'],

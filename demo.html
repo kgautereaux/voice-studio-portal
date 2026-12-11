@@ -649,37 +649,11 @@
     <h1>Repertoire</h1>
 
     <div class="loop">
-      <!-- Piece list: neutral panel, the phase rails belong to the student -->
-      <div class="panel" style="border-top: 3px solid var(--line);">
-        <h2>Active pieces</h2>
-        
+      <!-- Repertoire book + jury layer (runs js/book.js on fictional in-memory data) -->
+      <div class="panel" style="border-top: 3px solid var(--line); grid-column: 1 / -1;">
+        <h2>Your repertoire</h2>
         <p class="meta">Tap a segment on a piece's rail to update its learning phase.</p>
-
-        <div class="rep-card">
-          <div class="rep-head"><strong>"Deep River"</strong><span class="rep-status ip">In progress</span></div>
-          <p class="rep-sub">H. T. Burleigh · due at jury · <a href="#" onclick="return false;">sheet music</a></p>
-          <div class="phase-rail interactive" role="group" aria-label="Learning phase, tap where you are"><button type="button" class="ph done" data-idx="0" aria-label="Translation + Characterization"></button><button type="button" class="ph done" data-idx="1" aria-label="Text + Rhythm"></button><button type="button" class="ph cur" data-idx="2" aria-label="Melody + Text + Rhythm"></button><button type="button" class="ph" data-idx="3" aria-label="Characterization Integration"></button><button type="button" class="ph" data-idx="4" aria-label="Memorization"></button><button type="button" class="ph" data-idx="5" aria-label="Performance Ready"></button></div>
-          <p class="rep-phase">Melody + Text + Rhythm · phase 3 of 6</p>
-        </div>
-
-        <div class="rep-card">
-          <div class="rep-head"><strong>"She Used to Be Mine"</strong><span class="rep-status ip">In progress</span></div>
-          <p class="rep-sub">Sara Bareilles, <em>Waitress</em> · due at jury · <a href="#" onclick="return false;">sheet music</a></p>
-          <div class="phase-rail interactive" role="group" aria-label="Learning phase, tap where you are"><button type="button" class="ph done" data-idx="0" aria-label="Translation + Characterization"></button><button type="button" class="ph done" data-idx="1" aria-label="Text + Rhythm"></button><button type="button" class="ph done" data-idx="2" aria-label="Melody + Text + Rhythm"></button><button type="button" class="ph cur" data-idx="3" aria-label="Characterization Integration"></button><button type="button" class="ph" data-idx="4" aria-label="Memorization"></button><button type="button" class="ph" data-idx="5" aria-label="Performance Ready"></button></div>
-          <p class="rep-phase">Characterization Integration · phase 4 of 6</p>
-        </div>
-
-        <div class="rep-card">
-          <div class="rep-head"><strong>"He Shall Feed His Flock"</strong><span class="rep-status as">Assigned</span></div>
-          <p class="rep-sub">Handel, <em>Messiah</em> · assigned Oct 6</p>
-          <div class="phase-rail interactive" role="group" aria-label="Learning phase, tap where you are"><button type="button" class="ph cur" data-idx="0" aria-label="Translation + Characterization"></button><button type="button" class="ph" data-idx="1" aria-label="Text + Rhythm"></button><button type="button" class="ph" data-idx="2" aria-label="Melody + Text + Rhythm"></button><button type="button" class="ph" data-idx="3" aria-label="Characterization Integration"></button><button type="button" class="ph" data-idx="4" aria-label="Memorization"></button><button type="button" class="ph" data-idx="5" aria-label="Performance Ready"></button></div>
-          <p class="rep-phase">Translation + Characterization · phase 1 of 6</p>
-        </div>
-
-        <details class="full-plan">
-          <summary>Past repertoire</summary>
-          <p class="meta">"Simple Gifts" · performed, Spring showcase &nbsp;·&nbsp; "Somewhere Over the Rainbow" · shelved</p>
-        </details>
+        <div id="book-mount"></div>
       </div>
 
       <!-- Student side: listening list (runs js/listening.js on fictional in-memory data) -->
@@ -862,6 +836,7 @@
 
 <script src="js/listening.js"></script>
 <script src="js/listening-demo.js"></script>
+<script src="js/book.js"></script>
 <script>
   // Tab routing (nav tabs + dashboard cards)
   document.querySelectorAll('[data-page]').forEach(el => {
@@ -1108,6 +1083,12 @@
     if (dashCk) { dashCk.textContent = 'Check-in done'; dashCk.classList.remove('due'); dashCk.classList.add('done'); }
     document.getElementById('checkin-dot').remove();
     showToast('Check-in saved');
+  });
+
+  // Repertoire book (in-memory only, fictional data)
+  Book.mount(document.getElementById('book-mount'), {
+    sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'student',
+    programKey: 'MM_Vocal_Pedagogy', toast: showToast,
   });
 
   // Listening list (in-memory only, fictional data)

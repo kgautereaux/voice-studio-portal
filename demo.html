@@ -384,7 +384,7 @@
         <strong>3 active pieces</strong>
         <div class="pair">
           <div class="half t"><span class="state done">2 in progress</span></div>
-          <div class="half s"><span class="state">Suggest a piece</span>Your voice in the rep list</div>
+          <div class="half s"><span class="state">Listening list</span>Mark pieces, add your finds</div>
         </div>
       </div>
 
@@ -682,22 +682,10 @@
         </details>
       </div>
 
-      <!-- Student side: suggestions -->
-      <div class="panel student">
+      <!-- Student side: listening list (runs js/listening.js on fictional in-memory data) -->
+      <div class="panel student" style="grid-column: 1 / -1;">
         <p class="eyebrow student">Your voice in the rep list</p>
-        <h2>Suggest a piece</h2>
-        <p class="meta">What do you want to sing?</p>
-
-        <form id="suggest-form">
-          <label for="sug-title">Piece</label>
-          <input type="text" id="sug-title" placeholder='e.g. "Bring Him Home"'>
-
-          <label for="sug-source">Composer or show</label>
-          <input type="text" id="sug-source">
-
-          <button type="submit" class="btn student-bg">Add to my list</button>
-        </form>
-
+        <div id="listening-mount"></div>
       </div>
     </div>
   </section>
@@ -872,6 +860,8 @@
 <button class="fab" id="issue-fab" type="button">Report an issue</button>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="js/listening.js"></script>
+<script src="js/listening-demo.js"></script>
 <script>
   // Tab routing (nav tabs + dashboard cards)
   document.querySelectorAll('[data-page]').forEach(el => {
@@ -1120,21 +1110,10 @@
     showToast('Check-in saved');
   });
 
-  // Repertoire suggestion submit (in-memory only)
-  document.getElementById('suggest-form').addEventListener('submit', e => {
-    e.preventDefault();
-    const title = document.getElementById('sug-title').value.trim();
-    if (!title) { showToast('Enter a piece title.'); return; }
-    const source = document.getElementById('sug-source').value.trim();
-    const card = document.createElement('div');
-    card.className = 'rep-card';
-    card.innerHTML = '<div class="rep-head"><strong>"' + escapeHtml(title) + '"</strong><span class="rep-status ip">In progress</span></div>' +
-      (source ? '<p class="rep-sub">' + escapeHtml(source) + '</p>' : '') +
-      '<p class="rep-phase">Translation + Characterization · phase 1 of 6</p>';
-    const first = document.querySelector('#page-repertoire .rep-card');
-    first.parentNode.insertBefore(card, first);
-    document.getElementById('suggest-form').reset();
-    showToast('Added to your list');
+  // Listening list (in-memory only, fictional data)
+  Listening.mount(document.getElementById('listening-mount'), {
+    sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'student',
+    programKey: 'MM_Vocal_Pedagogy', toast: showToast,
   });
 
   document.getElementById('export-btn').addEventListener('click', () => {

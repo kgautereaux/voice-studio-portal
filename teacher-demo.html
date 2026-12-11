@@ -487,6 +487,8 @@
 
 <div class="toast" id="toast" role="status"></div>
 
+<script src="js/listening.js"></script>
+<script src="js/listening-demo.js"></script>
 <script>
   document.querySelectorAll('[data-page]').forEach(el => {
     el.addEventListener('click', () => {
@@ -759,6 +761,8 @@
       '<div class="slots">' + d.slots.map(slotHtml).join('') + '</div>' +
       (d.pool ? '<p class="pool">' + d.pool + '</p>' : '') +
 
+      (/^MM/.test(d.prog) ? '<details class="lst-hub" style="margin-top: 1.3rem;"><summary style="cursor: pointer; font-size: 13px; font-weight: 600;">Listening list</summary><div class="lst-mount" style="margin-top: 0.6rem;"></div></details>' : '') +
+
       '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Analytics</h3>' +
       '<div style="margin-bottom: 0.8rem;">' + bigStrips(d) + '</div>' +
       '<div style="margin-bottom: 0.8rem;">' + bigScatter(d) + '</div>' +
@@ -780,6 +784,17 @@
       '</div>';
     roster.appendChild(row);
   });
+
+  // Listening list (in-memory only, fictional data), mounted when first opened
+  roster.addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d.classList || !d.classList.contains('lst-hub') || !d.open || d.dataset.mounted) return;
+    d.dataset.mounted = '1';
+    Listening.mount(d.querySelector('.lst-mount'), {
+      sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
+      programKey: 'MM_Vocal_Pedagogy', toast: showToast,
+    });
+  }, true);
 
   // Roster expand (header click only)
   document.querySelectorAll('.roster-head').forEach(h => {

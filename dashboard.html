@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Voice Studio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/listening.js"></script>
 <style>
   :root {
     --ground: #faf9f7;
@@ -287,7 +288,7 @@
         <strong id="dash-rep-count">–</strong>
         <div class="pair">
           <div class="half t"><span class="state" id="dash-rep-state">–</span><span id="dash-rep-sub"></span></div>
-          <div class="half s"><span class="state">Suggest a piece</span>Your voice in the rep list</div>
+          <div class="half s"><span class="state">Listening list</span>Mark pieces, add your finds</div>
         </div>
       </div>
       <div class="card" data-page="analytics" tabindex="0" role="button" aria-label="Open Analytics">
@@ -398,17 +399,9 @@
           <div id="past-rep-list"></div>
         </details>
       </div>
-      <div class="panel student">
+      <div class="panel student" style="grid-column: 1 / -1;">
         <p class="eyebrow student">Your voice in the rep list</p>
-        <h2>Suggest a piece</h2>
-        <p class="meta">What do you want to sing?</p>
-        <form id="suggest-form">
-          <label for="sug-title">Piece</label>
-          <input type="text" id="sug-title">
-          <label for="sug-source">Composer or show</label>
-          <input type="text" id="sug-source">
-          <button type="submit" class="btn student-bg">Add to my list</button>
-        </form>
+        <div id="listening-mount"></div>
       </div>
     </div>
   </section>
@@ -692,6 +685,7 @@ function renderAll() {
   renderLessonRoom();
   renderPractice();
   renderRepertoire();
+  renderListening();
   renderAnalytics();
 }
 
@@ -1083,25 +1077,16 @@ function renderRepertoire() {
   } else past.hidden = true;
 }
 
-document.getElementById('suggest-form').addEventListener('submit', async e => {
-  e.preventDefault();
-  if (readOnly()) { showToast('Read-only view: submissions are disabled.'); return; }
-  const title = document.getElementById('sug-title').value.trim();
-  if (!title) { showToast('Enter a piece title.'); return; }
-  const composer = document.getElementById('sug-source').value.trim();
-  const { error } = await sb.from('repertoire').insert({
-    student_id: currentUser.id,
-    title, composer: composer || null,
-    status: 'in_progress',
-    assignment_type: 'short_term',
+let listening = null;
+function renderListening() {
+  const el = document.getElementById('listening-mount');
+  if (listening) { listening.refresh(); return; }
+  listening = Listening.mount(el, {
+    sb, studentId: dataStudentId(), role: 'student', readOnly: readOnly(),
+    programKey: Listening.programKeyFor(D.student && D.student.degree_program),
+    toast: showToast,
   });
-  if (error) { showToast('Error: ' + error.message); return; }
-  showToast('Added to your list');
-  document.getElementById('suggest-form').reset();
-  await loadAll();
-  renderAll();
-  showPage('repertoire');
-});
+}
 
 // ---- Analytics ----
 const VOSES_ITEMS = [

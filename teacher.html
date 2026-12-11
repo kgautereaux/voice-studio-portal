@@ -6,6 +6,7 @@
 <title>Studio — Voice Studio</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/listening.js"></script>
 <style>
   :root {
     --ground: #faf9f7;
@@ -1298,7 +1299,10 @@ async function renderStudentsHub() {
             (reflAfter && reflAfter.questions ? '<div class="ask"><b>They ask:</b> ' + escapeHtml(reflAfter.questions) + '</div>' : '') +
             flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + escapeHtml(f) + '</p>').join('') +
             (reflAfter && reflAfter.risk_taken ? '<p style="font-size: 13.5px;"><strong>Risk taken:</strong> ' + escapeHtml(reflAfter.risk_taken) + '</p>' : '') +
-            juryHtml + anHtml +
+            juryHtml +
+            '<details class="lst-hub" data-student-id="' + s.id + '" data-pk="' + (programKeyFor(s) || '') + '" style="margin-top: 1.3rem;">' +
+            '<summary style="cursor: pointer; font-size: 13px; font-weight: 600;">Listening list</summary><div class="lst-mount" style="margin-top: 0.6rem;"></div></details>' +
+            anHtml +
             '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Semester goals</h3>' +
             '<div class="goals-edit"><textarea rows="3" class="goals-text" data-student-id="' + s.id + '">' + escapeHtml(s.goals || '') + '</textarea>' +
             '<div style="margin-top: 0.4rem;"><button class="btn teacher-bg goals-save" data-student-id="' + s.id + '">Save goals</button></div></div>' +
@@ -1327,6 +1331,15 @@ function wireHubHandlers() {
     if (hubWired) return;
     hubWired = true;
     const container = document.getElementById('studio-content');
+    container.addEventListener('toggle', e => {
+        const d = e.target;
+        if (!d.classList || !d.classList.contains('lst-hub') || !d.open || d.dataset.mounted) return;
+        d.dataset.mounted = '1';
+        Listening.mount(d.querySelector('.lst-mount'), {
+            sb, studentId: d.dataset.studentId, role: 'teacher',
+            programKey: d.dataset.pk || null, toast: showToast,
+        });
+    }, true);
     container.addEventListener('click', async e => {
         const t = e.target;
         if (t.closest('.roster-head') && !t.closest('button.btn')) {

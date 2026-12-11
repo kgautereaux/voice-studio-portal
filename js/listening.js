@@ -348,14 +348,20 @@
       }
       h += settingsHtml();
 
-      if (T && S.items.length) {
-        const F = [['all', 'List order'], ['agree', 'Both yes'], ['split', 'To discuss'], ['new', 'New from student'], ['unmarked', 'You have not marked']];
+      if (S.items.length) {
+        const who = o.firstName || 'Student';
+        const F = T
+          ? [['all', 'List order'], ['by_t', 'Suggested by you'], ['by_s', 'Suggested by ' + who], ['agree', 'Both yes'], ['split', 'To discuss'], ['new', 'New from ' + who], ['unmarked', 'You have not marked']]
+          : [['all', 'List order'], ['by_t', 'Suggested by Prof. G'], ['by_s', 'Suggested by you']];
+        F.forEach(f => { f[1] = esc(f[1]); });
         h += '<div class="lst-filter">' + F.map(([k, l]) => '<button class="mini' + (S.filter === k ? ' on' : '') + '" data-act="filter" data-f="' + k + '">' + l + '</button>').join('') + '</div>';
       }
       let items = S.items;
       if (S.filter === 'agree' || S.filter === 'split') items = items.filter(i => agreement(i) === S.filter);
       else if (S.filter === 'new') items = items.filter(i => i.source === 'student' && !r(i, 'teacher').vote);
       else if (S.filter === 'unmarked') items = items.filter(i => !r(i, 'teacher').vote);
+      else if (S.filter === 'by_t') items = items.filter(i => i.source !== 'student');
+      else if (S.filter === 'by_s') items = items.filter(i => i.source === 'student');
 
       if (!items.length) h += '<p class="lst-sub" style="margin-top: 0.8rem;">' + (S.items.length ? 'Nothing here.' : 'No pieces yet.') + '</p>';
       const cats = categories().filter(c => items.some(i => catOf(i) === c));

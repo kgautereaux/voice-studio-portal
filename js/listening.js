@@ -113,6 +113,9 @@
       S.ideas = (lists || []).find(l => !l.semester) || null;
       S.list = S.open || S.ideas;
       S.items = []; S.resp = {}; S.singers = [];
+      // One ongoing playlist per student, on the student record.
+      const { data: stu, error: se } = await o.sb.from('students').select('playlist_url').eq('id', o.studentId).maybeSingle();
+      S.playlist = (!se && stu && stu.playlist_url) || null;
       if (S.list) {
         const [it, si] = await Promise.all([
           o.sb.from('listening_items').select('*').eq('list_id', S.list.id).order('sort_order'),
@@ -297,10 +300,12 @@
 
     function settingsHtml() {
       if (!T || o.readOnly) return '';
-      let h = '<details style="margin-top: 0.8rem;"><summary class="lst-sub">' + (S.open ? 'List settings' : 'Start a semester list') + '</summary>';
+      let h = '<details style="margin-top: 0.8rem;"><summary class="lst-sub">' + (S.open ? 'List settings' : 'Playlist and new list') + '</summary>';
+      h += '<form class="lst-form" data-form="playlist">' +
+        '<input type="url" class="full" name="playlist_url" placeholder="Student\'s Spotify playlist link (kept across semesters)" aria-label="Playlist link" value="' + esc(S.playlist || '') + '">' +
+        '<button class="mini" type="submit">Save playlist link</button></form>';
       if (S.open) {
         h += '<form class="lst-form" data-form="settings">' +
-          '<input type="url" class="full" name="playlist_url" placeholder="Spotify playlist link" aria-label="Playlist link" value="' + esc(S.open.playlist_url || '') + '">' +
           '<textarea class="full" name="intro" placeholder="Intro for the student">' + esc(S.open.intro || '') + '</textarea>' +
           '<textarea class="full" name="listen_for" placeholder="What to listen for (one per line)">' + esc(S.open.listen_for || '') + '</textarea>' +
           '<button class="mini" type="submit">Save settings</button>' +
@@ -316,12 +321,13 @@
     function render() {
       const L = S.list;
       let h = '';
+      const pl = safeUrl(S.playlist) ? '<p style="margin: 0.3rem 0;"><a href="' + esc(S.playlist) + '" target="_blank" rel="noopener">' + (T ? 'Open the playlist' : 'Open your playlist') + '</a></p>'
+        : (T ? '<p class="lst-sub">No playlist link yet. Add one under ' + (S.open ? 'List settings' : 'Playlist and new list') + '.</p>' : '');
       if (S.open) {
         const listened = S.items.filter(i => r(i, 'student').listened).length;
         h += '<div class="lst-top"><h2>' + esc(S.open.semester) + ' listening list</h2>' +
           '<span class="lst-progress">Listened to ' + listened + ' of ' + S.items.length + '</span></div>';
-        if (safeUrl(S.open.playlist_url)) h += '<p style="margin: 0.3rem 0;"><a href="' + esc(S.open.playlist_url) + '" target="_blank" rel="noopener">Open the playlist on Spotify</a></p>';
-        else if (T) h += '<p class="lst-sub">No playlist link yet. Add one in List settings.</p>';
+        h += pl;
         if (S.open.intro) h += '<p class="lst-pre">' + esc(S.open.intro) + '</p>';
         if (S.open.listen_for) h += '<h3>What to listen for</h3><p class="lst-pre">' + esc(S.open.listen_for) + '</p>';
       } else {
@@ -329,6 +335,7 @@
         h += '<p class="lst-sub">' + (T
           ? 'No semester list is open. The student\'s ideas collect here and move into the next list.'
           : 'Add anything you would like to sing. Prof. G will mark each one, and your ideas carry into next semester\'s listening list.') + '</p>';
+        h += pl;
       }
       h += settingsHtml();
 
@@ -486,11 +493,15 @@
         o.toast('Saved'); refresh();
       } else if (kind === 'settings') {
         const v = n => f.querySelector('[name="' + n + '"]').value.trim() || null;
-        const pl = v('playlist_url');
-        if (pl && !safeUrl(pl)) { o.toast('The playlist link should start with https://'); return; }
-        const { error } = await o.sb.from('listening_lists').update({ playlist_url: pl, intro: v('intro'), listen_for: v('listen_for'), updated_at: new Date().toISOString() }).eq('id', S.open.id);
+        const { error } = await o.sb.from('listening_lists').update({ intro: v('intro'), listen_for: v('listen_for'), updated_at: new Date().toISOString() }).eq('id', S.open.id);
         if (error) { o.toast('Error: ' + error.message); return; }
         o.toast('Settings saved'); refresh();
+      } else if (kind === 'playlist') {
+        const pl = f.querySelector('[name="playlist_url"]').value.trim() || null;
+        if (pl && !safeUrl(pl)) { o.toast('The playlist link should start with https://'); return; }
+        const { error } = await o.sb.from('students').update({ playlist_url: pl }).eq('id', o.studentId);
+        if (error) { o.toast('Error: ' + error.message); return; }
+        o.toast('Playlist link saved'); refresh();
       } else if (kind === 'create') {
         const sem = f.querySelector('[name="semester"]').value.trim();
         if (!sem) { o.toast('Enter the semester.'); return; }

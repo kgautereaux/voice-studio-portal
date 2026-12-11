@@ -9,7 +9,6 @@
   const db = {
     listening_lists: [{
       id: 'L1', student_id: STUDENT, semester: 'Spring 2027', status: 'open',
-      playlist_url: 'https://open.spotify.com/',
       intro: 'Listen through the playlist on Spotify. Each track is a row below, in the same order. Mark each one, and bring your yeses to your lesson. We will build your jury book from them together.',
       listen_for: '1. An easy, floated sound where the head voice leads.\n2. How the singer moves through the top of the staff.\n3. Whether the piece feels like something you could learn this spring.',
       created_at: '2026-12-01T12:00:00Z',
@@ -20,6 +19,7 @@
       { id: 'S1', list_id: 'L1', singer: 'Demo Singer A', origin: 'French', sound: 'Bright, clear, spinning', album_to_start: 'Sample Album (2020)', pieces_to_look_for: 'Les chemins de l\'amour; Mandoline', sort_order: 10 },
       { id: 'S2', list_id: 'L1', singer: 'Demo Singer B', origin: 'Welsh', sound: 'Warm and plain, with an easy top', album_to_start: 'Another Sample Album (2018)', pieces_to_look_for: 'The Salley Gardens; Sure on this shining night', sort_order: 20 },
     ],
+    students: [{ id: STUDENT, playlist_url: 'https://open.spotify.com/' }],
     jury_plans: [], jury_selections: [], repertoire: [],
   };
   const items = [

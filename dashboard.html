@@ -518,7 +518,8 @@ function fmtDate(d, opts) {
 }
 function isoDaysAgo(n) {
   const d = new Date(); d.setDate(d.getDate() - n);
-  return d.toISOString().slice(0, 10);
+  // Local date, not UTC: in the evening UTC is already tomorrow.
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 // ============ INIT ============
@@ -586,7 +587,7 @@ async function loadAll() {
     rep: (rep.data || []).filter(r => ['assigned', 'in_progress', 'performance_ready'].includes(r.status)),
     pastRep: (rep.data || []).filter(r => r.status === 'shelved'),
     jury: jury.data || [],
-    ann: (ann.data || []).filter(x => !x.expires_at || x.expires_at >= new Date().toISOString().slice(0, 10)),
+    ann: (ann.data || []).filter(x => !x.expires_at || x.expires_at >= isoDaysAgo(0)),
     threads: threads.data || [],
     studio: (stats && stats.data) || null,
   };
@@ -1390,7 +1391,7 @@ document.getElementById('export-btn').addEventListener('click', async () => {
     ]);
     const S = [];
     S.push(`<h1>${escapeHtml(D.student.name)} — Studio Record</h1>`);
-    S.push(`<p class="meta">Voice Studio of Kayla Gautereaux · generated ${new Date().toISOString().slice(0, 10)}</p>`);
+    S.push(`<p class="meta">Voice Studio of Kayla Gautereaux · generated ${isoDaysAgo(0)}</p>`);
     if (D.student.goals) {
       S.push('<h2>Semester goals</h2><ul>' + String(D.student.goals).split('\n')
         .filter(g => g.trim()).map(g => '<li>' + escapeHtml(g) + '</li>').join('') + '</ul>');

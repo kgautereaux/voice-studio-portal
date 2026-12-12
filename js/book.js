@@ -52,7 +52,7 @@
 .bk .bk-slot .req { flex: 0 0 11rem; color: var(--muted); font-size: 12.5px; }
 .bk .bk-slot .pc { flex: 1 1 14rem; }
 .bk .bk-slot.empty .pc { color: var(--muted); font-style: italic; }
-.bk select, .bk input[type=text] { font: inherit; font-size: 12.5px; padding: 0.2rem 0.35rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); max-width: 100%; }
+.bk select, .bk input[type=text] { width: auto; font: inherit; font-size: 12.5px; padding: 0.2rem 0.35rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); max-width: 100%; }
 .bk .bk-btn { font: inherit; font-size: 12px; padding: 0.15rem 0.55rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); cursor: pointer; }
 .bk .bk-btn:hover { border-color: var(--ink); }
 .bk .bk-btn.pri { background: var(--teacher); border-color: var(--teacher); color: var(--ground); }

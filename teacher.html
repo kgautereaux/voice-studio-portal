@@ -209,6 +209,12 @@
     color: var(--ink); font: inherit; font-size: 14px; padding: 0.6rem 0.7rem; resize: vertical;
   }
 
+  .hist-row {
+    display: flex; gap: 0.75rem; font-size: 13.5px; padding: 0.5rem 0;
+    border-top: 1px solid var(--line); align-items: baseline;
+  }
+  .hist-row .d { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 4.2em; flex-shrink: 0; }
+
   /* Announcements */
   .ann { border-left: 3px solid var(--teacher-soft); padding: 0.2rem 0 0.2rem 0.85rem; margin-bottom: 0.9rem; }
   .ann .m-meta { font-size: 12px; color: var(--muted); }
@@ -227,10 +233,10 @@
 
   /* ---- legacy token aliases for ported machinery ---- */
   :root {
-    --primary-color: #2d2a2c; --text-color: #2d2a2c; --text-muted: #8a8286;
-    --accent-color: #6c495b; --accent-light: #f3ecf0; --border-color: #e8e3e0;
-    --bg-light: #faf9f7; --bg-warm: #faf9f7; --bg-white: #ffffff; --bg-cream: #faf9f7;
-    --success-color: #4a7c59; --warning-color: #a04545; --error-color: #a04545;
+    --primary-color: var(--ink); --text-color: var(--ink); --text-muted: var(--muted);
+    --accent-color: var(--teacher); --accent-light: var(--teacher-soft); --border-color: var(--line);
+    --bg-light: var(--ground); --bg-warm: var(--ground); --bg-white: var(--surface); --bg-cream: var(--ground);
+    --success-color: var(--good); --warning-color: var(--warn); --error-color: var(--warn);
   }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.3rem 1.4rem; margin-bottom: 1rem; }
   .card h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.4rem; }
@@ -260,6 +266,12 @@
   .gap-toggle button:hover { color: var(--ink); }
   .gap-toggle button[aria-pressed="true"] { background: var(--teacher); color: var(--ground); }
   .gap-toggle button:focus-visible { outline: 2px solid var(--teacher); outline-offset: -2px; }
+  @media (max-width: 600px) {
+    .gap-toggle { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .gap-toggle button { padding: 0.5rem 0.4rem; }
+    .gap-toggle button:nth-child(odd) { border-left: 0; }
+    .gap-toggle button:nth-child(n+3) { border-top: 1px solid var(--line); }
+  }
   .gap-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
              padding: 0.55rem 0; border-top: 1px solid var(--border-color); font-size: 14px; }
   .gap-moved { font-size: 12.5px; }
@@ -361,14 +373,14 @@
 </main>
 
 <div id="artifact-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; background: rgba(0,0,0,0.4);">
-    <div style="position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); width: min(90vw, 600px); max-height: 96vh; overflow-y: auto; background: #fff; border-radius: 8px; padding: 2rem; box-shadow: 0 8px 32px rgba(0,0,0,0.15);">
+    <div style="position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); width: min(90vw, 600px); max-height: 96vh; overflow-y: auto; background: var(--surface); border-radius: 8px; padding: 2rem; box-shadow: 0 8px 32px rgba(0,0,0,0.15);">
         <div id="artifact-modal-body"></div>
     </div>
 </div>
 
 <!-- Log Review Overlay -->
 <div id="log-review-overlay" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 1000; background: rgba(0,0,0,0.4);">
-    <div style="position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); width: min(90vw, 700px); max-height: 96vh; overflow-y: auto; background: #fff; border-radius: 8px; padding: 2rem; box-shadow: 0 8px 32px rgba(0,0,0,0.15);">
+    <div style="position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); width: min(90vw, 700px); max-height: 96vh; overflow-y: auto; background: var(--surface); border-radius: 8px; padding: 2rem; box-shadow: 0 8px 32px rgba(0,0,0,0.15);">
         <div id="log-review-body"></div>
     </div>
 </div>
@@ -1546,7 +1558,7 @@ document.addEventListener('click', async (e) => {
 
     // Action buttons
     html += '<div style="display: flex; gap: 0.5rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">';
-    html += '<button id="log-save-btn" data-lesson-id="' + lessonId + '" style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.5rem 1rem; border-radius: 3px; background: var(--primary-color); color: #fff; border: none; cursor: pointer; font-family: inherit;">Save Changes</button>';
+    html += '<button id="log-save-btn" data-lesson-id="' + lessonId + '" style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.5rem 1rem; border-radius: 3px; background: var(--primary-color); color: var(--ground); border: none; cursor: pointer; font-family: inherit;">Save Changes</button>';
     html += '<button id="log-save-approve-btn" data-lesson-id="' + lessonId + '" data-student-id="' + studentId + '" style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.5rem 1rem; border-radius: 3px; background: #5a8a5a; color: #fff; border: none; cursor: pointer; font-family: inherit;">Save + Approve</button>';
     html += '<button onclick="closeLogReview()" style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.5rem 1rem; border-radius: 3px; background: none; border: 1px solid var(--border-color); color: var(--text-muted); cursor: pointer; font-family: inherit;">Cancel</button>';
     html += '</div>';

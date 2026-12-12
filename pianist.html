@@ -532,7 +532,7 @@ async function loadStudents() {
             sb.from('repertoire')
                 .select('*')
                 .in('student_id', studentIds)
-                .or('status.eq.active,status.eq.current,status.is.null'),
+                .in('status', ['assigned', 'in_progress', 'performance_ready']),
             sb.from('performance_events')
                 .select('*')
                 .in('student_id', studentIds)
@@ -633,7 +633,7 @@ function buildCardHTML(student, repertoire, events, juryPlans, selByPlan, nextEv
                 ? `<a href="${esc(r.sheet_music_url)}" target="_blank" rel="noopener" class="score-link"><span class="score-icon">&#9835;</span> PDF</a>`
                 : '';
             const phaseCell = r.learning_phase
-                ? `<span class="badge badge-phase">${esc(r.learning_phase)}</span>`
+                ? `<span class="badge badge-phase">${esc(r.learning_phase.replace(/_/g, ' '))}</span>`
                 : '';
 
             html += `
@@ -705,7 +705,9 @@ function buildCardHTML(student, repertoire, events, juryPlans, selByPlan, nextEv
 // ============================================================
 
 function todayISO() {
-    return new Date().toISOString().split('T')[0];
+    // Local date, not UTC: in the evening UTC is already tomorrow.
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 function formatDateLong(date) {

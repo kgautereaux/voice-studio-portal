@@ -46,6 +46,16 @@
   const CSS = `
   .lst { font-size: 14px; }
   .lst h2 { margin: 0 0 0.3rem; }
+  .lst .lst-catbar { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 1rem 0 0.3rem; }
+  .lst details.lst-cat { border: 1px solid var(--line); border-radius: 8px; margin: 0.5rem 0; background: var(--surface); }
+  .lst details.lst-cat > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; padding: 0.7rem 0.9rem; }
+  .lst details.lst-cat > summary::-webkit-details-marker { display: none; }
+  .lst details.lst-cat > summary::before { content: '▸'; color: var(--muted); font-size: 12px; transition: transform 0.15s; }
+  .lst details.lst-cat[open] > summary::before { transform: rotate(90deg); }
+  .lst details.lst-cat[open] > summary { border-bottom: 1px solid var(--line); }
+  .lst .lst-catname { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .lst .lst-catmeta { font-size: 12px; color: var(--muted); }
+  .lst details.lst-cat > .lst-row { margin-left: 0.9rem; margin-right: 0.9rem; }
   .lst h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1.4rem 0 0.4rem; }
   .lst .lst-top { display: flex; flex-wrap: wrap; gap: 0.6rem 1rem; align-items: baseline; }
   .lst .lst-progress { color: var(--muted); font-size: 13px; }
@@ -103,7 +113,7 @@
     const T = o.role === 'teacher';
     const me = T ? 'teacher' : 'student';
     const other = T ? 'student' : 'teacher';
-    const S = { filter: 'all' };
+    const S = { filter: 'all', openCats: {} };
     el.classList.add('lst');
     el.innerHTML = '<p class="lst-sub">Loading listening list...</p>';
 
@@ -365,9 +375,21 @@
 
       if (!items.length) h += '<p class="lst-sub" style="margin-top: 0.8rem;">' + (S.items.length ? 'Nothing here.' : 'No pieces yet.') + '</p>';
       const cats = categories().filter(c => items.some(i => catOf(i) === c));
+      // Each category is its own collapsible section. Open/closed state is kept
+      // across re-renders (every mark re-renders the list).
+      if (cats.length > 1) h += '<div class="lst-catbar"><button class="mini" data-act="cats" data-v="open">Open all</button><button class="mini" data-act="cats" data-v="close">Close all</button></div>';
       cats.forEach(c => {
-        h += '<h3>' + esc(c) + '</h3>';
-        items.filter(i => catOf(i) === c).forEach(i => { h += rowHtml(i); });
+        const list = items.filter(i => catOf(i) === c);
+        const toMark = list.filter(i => !r(i, me).vote).length;
+        const both = list.filter(i => agreement(i) === 'agree').length;
+        const meta = [list.length + (list.length === 1 ? ' piece' : ' pieces')];
+        if (toMark) meta.push(toMark + ' for you to mark');
+        if (both) meta.push(both + ' both yes');
+        const isOpen = S.openCats[c] !== undefined ? S.openCats[c] : cats.length === 1;
+        h += '<details class="lst-cat" data-cat="' + esc(c) + '"' + (isOpen ? ' open' : '') + '><summary><span class="lst-catname">' + esc(c) + '</span>' +
+          '<span class="lst-catmeta">' + esc(meta.join(' · ')) + '</span></summary>';
+        list.forEach(i => { h += rowHtml(i); });
+        h += '</details>';
       });
 
       if (!o.readOnly && (L ? L.status === 'open' : true)) {
@@ -447,11 +469,16 @@
       refresh();
     }
 
+    el.addEventListener('toggle', e => {
+      const d = e.target;
+      if (d.classList && d.classList.contains('lst-cat')) S.openCats[d.dataset.cat] = d.open;
+    }, true);
     el.addEventListener('click', async e => {
       const b = e.target.closest('[data-act]');
       if (!b || b.tagName === 'TEXTAREA' || (b.tagName === 'INPUT' && b.type === 'checkbox')) return;
       const act = b.dataset.act, item = S.items.find(i => i.id === b.dataset.id);
       if (act === 'filter') { S.filter = b.dataset.f; render(); return; }
+      if (act === 'cats') { el.querySelectorAll('details.lst-cat').forEach(d => { S.openCats[d.dataset.cat] = b.dataset.v === 'open'; }); render(); return; }
       if (o.readOnly) return;
       if (act === 'vote') {
         const cur = r(item, me).vote;

@@ -72,9 +72,15 @@
     padding: 0.3rem 0.85rem; color: var(--muted); white-space: nowrap;
   }
   @media (max-width: 700px) {
-    .nav-inner { gap: 0.7rem; padding: 0 0.9rem; overflow-x: auto; }
+    /* Two rows: name (and sign out) scrolls away, all tabs fit and stay put. */
+    nav { top: -36px; }
+    .nav-inner { flex-wrap: wrap; gap: 0; height: auto; padding: 0 0.6rem; }
+    .wordmark { flex: 1; line-height: 36px; padding-left: 0.3rem; font-size: 12px; }
+    .tabs { order: 3; flex: 0 0 100%; gap: 0; }
+    .tab { flex: 1 1 auto; min-height: 44px; padding: 0 0.1rem; font-size: 13px; white-space: nowrap; }
     .who-chip { display: none; }
   }
+  @media (max-width: 350px) { .nav-inner { padding: 0 0.25rem; } .tab { font-size: 12px; } .due-dot { margin-left: 3px; } }
 
   main { max-width: 1100px; margin: 0 auto; padding: 2.25rem 1.25rem 4rem; }
   .page { display: none; }

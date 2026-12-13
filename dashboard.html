@@ -565,7 +565,7 @@ async function initApp() {
 
 async function loadAll() {
   const sid = dataStudentId();
-  const [student, lessons, plans, reflections, diary, checkins, rep, jury, ann, threads, stats] = await Promise.all([
+  const [student, lessons, plans, reflections, diary, checkins, rep, jury, ann, threads, stats, juryNotes] = await Promise.all([
     sb.from('students').select('*').eq('id', sid).single(),
     sb.from('lesson_logs')
       .select('id, date, duration_minutes, repertoire_worked, head_observations, heart_observations, hand_observations, warmth_brightness_notes, ease_assessment, motor_learning_phase, breakthroughs, plan_for_next_lesson')
@@ -582,6 +582,7 @@ async function loadAll() {
     sb.from('studio_announcements').select('*').order('created_at', { ascending: false }).limit(5),
     sb.from('thread_replies').select('*').eq('student_id', sid).order('created_at'),
     sb.from('studio_stats').select('*').eq('id', 'current').maybeSingle(),
+    Book.juryComments(sb, sid),
   ]);
   D = {
     student: student.data,
@@ -593,6 +594,7 @@ async function loadAll() {
     rep: (rep.data || []).filter(r => ['assigned', 'in_progress', 'performance_ready'].includes(r.status)),
     pastRep: (rep.data || []).filter(r => r.status === 'shelved'),
     jury: jury.data || [],
+    juryNotes,
     ann: (ann.data || []).filter(x => !x.expires_at || x.expires_at >= isoDaysAgo(0)),
     threads: threads.data || [],
     studio: (stats && stats.data) || null,
@@ -737,8 +739,10 @@ function renderDashboard() {
   const now = new Date();
   document.getElementById('dash-month').textContent = now.toLocaleDateString('en-US', { month: 'long' });
   const lastJury = D.jury[0];
-  document.getElementById('dash-jury-state').textContent = lastJury ? 'Last jury ' + fmtDate(lastJury.date) : 'No juries yet';
-  document.getElementById('dash-jury-sub').textContent = lastJury ? (lastJury.outcome || '') : '';
+  const lastNotes = (D.juryNotes.find(p => p.date) || {}).date || '';
+  const lastDate = [lastJury ? lastJury.date : '', lastNotes].sort().pop();
+  document.getElementById('dash-jury-state').textContent = lastDate ? 'Last jury ' + fmtDate(lastDate) : 'No juries yet';
+  document.getElementById('dash-jury-sub').textContent = lastJury && lastJury.date === lastDate ? (lastJury.outcome || '') : '';
   const ckDone = checkinDoneThisMonth();
   const ck = document.getElementById('dash-ck-state');
   ck.textContent = ckDone ? 'Check-in done' : 'Check-in due';
@@ -1195,13 +1199,16 @@ function renderGoalsJuries() {
       '<ul>' + items.map(g => '<li>' + escapeHtml(g.replace(/^[-*]\s*/, '')) + '</li>').join('') + '</ul>';
   }
   const jc = document.getElementById('jury-content');
+  const onRep = D.juryNotes.length
+    ? '<p class="meta">Your ' + escapeHtml(D.juryNotes.map(p => p.semester).join(' and ')) + ' jury comments are on the Repertoire page.</p>' : '';
+  if (onRep) jc.innerHTML = onRep;
   if (D.jury.length) {
     const byDate = {};
     D.jury.forEach(j => {
       const key = j.date + '|' + (j.event_type || '');
       (byDate[key] = byDate[key] || []).push(j);
     });
-    jc.innerHTML = Object.entries(byDate).map(([key, rows]) => {
+    jc.innerHTML = onRep + Object.entries(byDate).map(([key, rows]) => {
       const [date, type] = key.split('|');
       const typeLabel = (type || 'jury').replace(/_/g, ' ');
       const outcome = rows[0].outcome ? ' · ' + escapeHtml(rows[0].outcome) : '';
@@ -1386,7 +1393,7 @@ document.getElementById('export-btn').addEventListener('click', async () => {
   btn.textContent = 'Building...';
   try {
     const sid = dataStudentId();
-    const [lessons, plans, reflections, diary, checkins, rep, jury] = await Promise.all([
+    const [lessons, plans, reflections, diary, checkins, rep, jury, notes] = await Promise.all([
       sb.from('lesson_logs').select('*').eq('student_id', sid).eq('approved', true).order('date', { ascending: false }).limit(500),
       sb.from('practice_plans').select('*').eq('student_id', sid).in('status', ['approved', 'delivered']).order('date_generated', { ascending: false }).limit(500),
       sb.from('reflections').select('*').eq('student_id', sid).order('date_submitted', { ascending: false }).limit(500),
@@ -1394,6 +1401,7 @@ document.getElementById('export-btn').addEventListener('click', async () => {
       sb.from('voses_checkins').select('*').eq('student_id', sid).order('month'),
       sb.from('repertoire').select('*').eq('student_id', sid).order('timeline'),
       sb.from('jury_feedback').select('*').eq('student_id', sid).order('date', { ascending: false }),
+      Book.juryComments(sb, sid),
     ]);
     const S = [];
     S.push(`<h1>${escapeHtml(D.student.name)} — Studio Record</h1>`);
@@ -1453,8 +1461,10 @@ document.getElementById('export-btn').addEventListener('click', async () => {
       S.push('</ul>');
     }
     const J = jury.data || [];
-    if (J.length) {
+    if (J.length || notes.length) {
       S.push('<h2>Jury and hearing comments</h2>');
+      notes.forEach(p => S.push('<div class="entry"><h3>' + escapeHtml(p.semester) + ' jury</h3>' +
+        p.comments.map(c => '<p style="white-space: pre-line;"><strong>' + escapeHtml(c.juror) + ':</strong> ' + escapeHtml(c.comment) + '</p>').join('') + '</div>'));
       J.forEach(j => S.push('<div class="entry"><h3>' + escapeHtml(j.date) + ' · ' +
         escapeHtml((j.event_type || 'jury').replace(/_/g, ' ')) + (j.outcome ? ' · ' + escapeHtml(j.outcome) : '') + '</h3>' +
         (j.comments ? '<p><strong>' + escapeHtml(j.panelist_name || 'Panelist') + ':</strong> ' + escapeHtml(j.comments) + '</p>' : '') + '</div>'));

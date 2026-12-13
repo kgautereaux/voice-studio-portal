@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/listening.js"></script>
 <script src="js/book.js"></script>
+<script src="js/roster.js"></script>
 <style>
   :root {
     --ground: #faf9f7;
@@ -157,14 +158,7 @@
   .chip-opt.on { background: var(--teacher-soft); color: var(--teacher); border-color: var(--teacher); font-weight: 600; }
 
   /* Students */
-  .roster-row { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 0.8rem; }
-  .roster-head {
-    width: 100%; display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem;
-    background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
-  }
-  .roster-head strong { min-width: 9em; }
-  .roster-body { display: none; border-top: 1px solid var(--line); padding: 1rem; }
-  .roster-row.open .roster-body { display: block; }
+  .arch-row { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; padding: 0.6rem 0.2rem; border-top: 1px solid var(--line); }
 
   /* Repertoire board */
   .board-student { margin-bottom: 2rem; }
@@ -322,7 +316,6 @@
   .teacher-login-inner h2 { font-size: 1.2rem; margin: 0 0 0.25rem; }
   .teacher-login-inner p { color: var(--muted); font-size: 13.5px; margin: 0 0 1.25rem; }
   .login-error { color: var(--warn); font-size: 13px; margin-top: 0.75rem; }
-  .roster-flag { border-left: 3px solid var(--warn); }
   .culture-rail { display: inline-flex; }
 </style>
 </head>
@@ -1163,23 +1156,6 @@ const DESK_PHASES = [
     ['performance_ready', 'Performance Ready'],
 ];
 
-function deskMiniStrip(mins, conds) {
-    const w = 220, hh = 54;
-    let svg = '<svg viewBox="0 0 ' + w + ' ' + hh + '" width="220" height="' + hh + '" aria-hidden="true" style="flex-shrink: 0;">';
-    const maxM = Math.max(60, ...mins);
-    mins.forEach((m, i) => {
-        if (!m) return;
-        const bh = Math.round(m / maxM * 26);
-        svg += '<rect x="' + (4 + i * 15.4) + '" y="' + (28 - bh) + '" width="10" height="' + bh + '" rx="1.5" fill="var(--student)" opacity="0.35"/>';
-    });
-    conds.forEach((c, i) => {
-        if (c == null) return;
-        svg += '<circle cx="' + (9 + i * 15.4) + '" cy="' + Math.round(52 - (c - 1) * 4.5) + '" r="2.2" fill="var(--ink)"/>';
-    });
-    svg += '<line x1="0" y1="29" x2="' + w + '" y2="29" stroke="var(--line)"/></svg>';
-    return svg;
-}
-
 function deskRail(phaseIdx) {
     let out = '<span class="mini-rail">';
     for (let i = 0; i < 6; i++) {
@@ -1190,35 +1166,51 @@ function deskRail(phaseIdx) {
 
 async function renderStudentsHub() {
     const container = document.getElementById('studio-content');
-    container.innerHTML = '<p class="loading-text">Loading students...</p>';
+    // On a refresh (after approving a log, say) the old table stays up until the
+    // new one is ready, so the page does not jump.
+    if (!container.querySelector('.ros')) container.innerHTML = '<p class="loading-text">Loading students...</p>';
     wireHubHandlers();
 
     const students = await getStudents();
     const today = todayStr();
     const since14 = addDaysStr(today, -13);
 
-    const [logsR, plansR, reflR, diaryR, ckR, repR, jpR, jsR, archR] = await Promise.all([
+    const [logsR, reflR, diaryR, ckR, jtR, jpR, jsR, peR, archR, listR, respR] = await Promise.all([
         sb.from('lesson_logs').select('id, student_id, date, approved, repertoire_worked').order('date', { ascending: false }),
-        sb.from('practice_plans').select('id, student_id, lesson_log_id, status').order('date_generated', { ascending: false }),
         sb.from('reflections').select('*').eq('entry_type', 'lesson_reflection').order('date_submitted', { ascending: false }),
         sb.from('voice_use_logs').select('*').gte('log_date', since14),
         sb.from('voses_checkins').select('*'),
-        sb.from('repertoire').select('*'),
+        sb.from('jury_terms').select('*').order('starts_on'),
         sb.from('jury_plans').select('*'),
-        sb.from('jury_selections').select('*'),
+        sb.from('jury_selections').select('id, jury_plan_id, requirement_slot, status'),
+        sb.from('performance_events').select('student_id, date, event_type, title, repertoire, status').gte('date', today).not('student_id', 'is', null),
         sb.from('students').select('*').neq('status', 'active').order('name'),
+        sb.from('listening_lists').select('id, student_id, semester, status').order('created_at', { ascending: false }),
+        fetchAll(() => sb.from('listening_responses').select('id, item_id, role, listened, vote').order('id')),
     ]);
-    const logs = logsR.data || [], plans = plansR.data || [], refls = reflR.data || [];
-    const diary = diaryR.data || [], cks = ckR.data || [], reps = repR.data || [];
-    const jplans = jpR.data || [], jsels = jsR.data || [], archived = archR.data || [];
+    const logs = logsR.data || [], refls = reflR.data || [];
+    const diary = diaryR.data || [], cks = ckR.data || [], archived = archR.data || [];
+    const jplans = jpR.data || [], jsels = jsR.data || [], term = Book.focusTerm(jtR.data || []);
 
-    const logsBy = {}, replBy = {}, repBy = {};
+    // Each student's current listening list, in four numbers
+    const listOf = {};
+    students.forEach(s => { listOf[s.id] = Listening.currentList((listR.data || []).filter(l => l.student_id === s.id)); });
+    const listIds = students.map(s => (listOf[s.id].list || {}).id).filter(Boolean);
+    const itemR = listIds.length
+        ? await fetchAll(() => sb.from('listening_items').select('id, list_id').in('list_id', listIds).order('id'))
+        : { data: [], error: null };
+    const resp = {};
+    respR.data.forEach(r => { (resp[r.item_id] = resp[r.item_id] || {})[r.role] = r; });
+
+    // A column that could not load is left blank and named, never shown as zero.
+    const juryErr = jtR.error || jpR.error || jsR.error || peR.error, listErr = listR.error || respR.error || itemR.error;
+    const failed = [logsR.error && 'lessons', reflR.error && 'reflections', diaryR.error && 'practice logs', juryErr && 'juries and performances', listErr && 'listening lists'].filter(Boolean);
+
+    const logsBy = {}, replBy = {};
     logs.forEach(l => (logsBy[l.student_id] = logsBy[l.student_id] || []).push(l));
     refls.forEach(r => (replBy[r.student_id] = replBy[r.student_id] || []).push(r));
-    reps.forEach(r => (repBy[r.student_id] = repBy[r.student_id] || []).push(r));
 
-    let html = '';
-    students.forEach(s => {
+    const rows = students.map(s => {
         const myLogs = logsBy[s.id] || [];
         const latest = myLogs[0];
         const myRefl = (replBy[s.id] || []);
@@ -1242,13 +1234,6 @@ async function renderStudentsHub() {
         });
         const weekAvg = weekConds.length ? weekConds.reduce((x, y) => x + y, 0) / weekConds.length : null;
         if (weekAvg && weekAvg <= 2.5) flags.unshift('Average condition ' + weekAvg.toFixed(1) + '/5 this week');
-
-        const snapParts = [];
-        if (latest) snapParts.push('Last lesson ' + formatShortDate(latest.date) + (latest.approved ? '' : ' · log needs review'));
-        snapParts.push(reflAfter ? 'reflection submitted' : 'reflection due');
-        snapParts.push(weekN ? weekN + (weekN === 1 ? ' log' : ' logs') + ' · ' + weekMin + ' min' : 'no logs this week');
-        if (weekAvg) snapParts.push('condition ' + weekAvg.toFixed(1) + '/5');
-        const snap = snapParts.join(' · ') + (flags.length ? ' · <span class="flag">' + flags.length + (flags.length === 1 ? ' flag' : ' flags') + '</span>' : '');
 
         // Repertoire book + jury layer (js/book.js), mounted when the row opens
         const juryHtml = '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Repertoire</h3>' +
@@ -1275,13 +1260,7 @@ async function renderStudentsHub() {
             histHtml += '<button class="btn ' + (l.approved ? 'ghost' : 'teacher-bg') + ' hist-review" data-lesson-id="' + l.id + '" data-student-id="' + s.id + '">' + (l.approved ? 'View log' : 'Review + Approve') + '</button></div>';
         });
 
-        const row = '<div class="roster-row' + (flags.length ? ' roster-flag' : '') + '">' +
-            '<button class="roster-head" style="flex-wrap: wrap;">' +
-            '<strong>' + escapeHtml(s.name) + '</strong>' +
-            '<span class="snap" style="flex: 1 1 240px;">' + snap + '</span>' +
-            deskMiniStrip(mins, conds) +
-            '</button>' +
-            '<div class="roster-body">' +
+        const body =
             (reflAfter && reflAfter.questions ? '<div class="ask"><b>They ask:</b> ' + escapeHtml(reflAfter.questions) + '</div>' : '') +
             flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + escapeHtml(f) + '</p>').join('') +
             (reflAfter && reflAfter.risk_taken ? '<p style="font-size: 13.5px;"><strong>Risk taken:</strong> ' + escapeHtml(reflAfter.risk_taken) + '</p>' : '') +
@@ -1296,20 +1275,56 @@ async function renderStudentsHub() {
             '<div style="display: flex; gap: 0.5rem; margin-top: 1rem;">' +
             '<button class="btn ghost view-portal" data-student-id="' + s.id + '">View portal</button>' +
             '<button class="btn ghost goto-inbox">Reply in inbox</button>' +
-            '</div></div></div>';
-        html += row;
+            '</div>';
+
+        const cur = listOf[s.id];
+        return {
+            id: s.id, name: s.name || '', body, flags: flags.length,
+            lastDate: logsR.error ? undefined : latest ? latest.date : null, needsReview: !!latest && myLogs.some(l => !l.approved),
+            reflection: latest && !reflR.error ? (reflAfter ? 'done' : 'due') : null,
+            jury: juryErr ? null : Book.juryStatus(term, jplans.filter(p => p.student_id === s.id), jsels, peR.data.filter(e => e.student_id === s.id)),
+            listen: listErr || !cur.list ? null : Listening.summarize(cur.open, itemR.data.filter(i => i.list_id === cur.list.id), resp),
+            logs: diaryR.error ? undefined : weekN, minutes: weekMin, cond: weekAvg,
+        };
     });
 
+    let arch = '';
     if (archived.length) {
-        html += '<details style="margin-top: 1.5rem;"><summary style="cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);">Archived (' + archived.length + ')</summary>';
+        arch += '<details style="margin-top: 1.5rem;"><summary style="cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);">Archived (' + archived.length + ')</summary>';
         archived.forEach(a => {
             const n = (logsBy[a.id] || []).length;
-            html += '<div class="roster-row" style="margin-top: 0.6rem;"><div class="roster-head" style="cursor: default;"><strong>' + escapeHtml(a.name) + '</strong><span class="snap">' + n + ' lessons on record</span><button class="btn ghost view-portal" data-student-id="' + a.id + '" style="margin-left: auto;">View portal</button></div></div>';
+            arch += '<div class="arch-row"><strong>' + escapeHtml(a.name) + '</strong><span class="snap">' + n + (n === 1 ? ' lesson' : ' lessons') + ' on record</span><button class="btn ghost view-portal" data-student-id="' + a.id + '" style="margin-left: auto;">View portal</button></div>';
         });
-        html += '</details>';
+        arch += '</details>';
     }
 
-    container.innerHTML = html || '<div class="empty-state"><h2>No active students</h2></div>';
+    if (!rows.length) { container.innerHTML = '<div class="empty-state"><h2>No active students</h2></div>' + arch; return; }
+    container.innerHTML = (failed.length ? '<p class="flag" style="font-size: 13.5px;">Could not load: ' + failed.join(', ') + '. Refresh to try again.</p>' : '') +
+        '<div class="ros-mount"></div>' + arch;
+    const table = Roster.mount(container.querySelector('.ros-mount'), rows, {
+        note: (term ? 'Juries are for ' + term.semester + '. ' : '') + 'This week is the last 7 days. Condition is their own rating, averaged over those days.',
+        onOpen: (id, body) => {
+            const bm = body.querySelector('.book-mount'), hub = body.querySelector('.lst-hub');
+            if (!bm.dataset.mounted) {
+                bm.dataset.mounted = '1';
+                Book.mount(bm, { sb, studentId: id, role: 'teacher', programKey: bm.dataset.pk || null, firstName: bm.dataset.first, toast: showToast,
+                    onSummary: jury => table.update(id, { jury }) });
+            }
+            hub.onSummary = listen => table.update(id, { listen: listen.total ? listen : null });
+        },
+    });
+}
+
+// Every row, a page at a time. A plain select stops at 1000, and one semester's
+// listening marks can pass that.
+async function fetchAll(query) {
+    const all = [];
+    for (let from = 0; ; from += 1000) {
+        const { data, error } = await query().range(from, from + 999);
+        if (error) return { data: all, error };
+        all.push(...data);
+        if (data.length < 1000) return { data: all, error: null };
+    }
 }
 
 let hubWired = false;
@@ -1324,21 +1339,11 @@ function wireHubHandlers() {
         Listening.mount(d.querySelector('.lst-mount'), {
             sb, studentId: d.dataset.studentId, role: 'teacher',
             programKey: d.dataset.pk || null, firstName: d.dataset.first || '', toast: showToast,
+            onSummary: x => d.onSummary && d.onSummary(x),
         });
     }, true);
     container.addEventListener('click', async e => {
         const t = e.target;
-        if (t.closest('.roster-head') && !t.closest('button.btn')) {
-            const row = t.closest('.roster-row');
-            if (row && !row.closest('details')) row.classList.toggle('open');
-            const bm = row && row.querySelector('.book-mount');
-            if (bm && row.classList.contains('open') && !bm.dataset.mounted) {
-                bm.dataset.mounted = '1';
-                Book.mount(bm, { sb, studentId: bm.dataset.studentId, role: 'teacher',
-                    programKey: bm.dataset.pk || null, firstName: bm.dataset.first, toast: showToast });
-            }
-            return;
-        }
         if (t.classList.contains('goals-save')) {
             const ta = container.querySelector('textarea.goals-text[data-student-id="' + t.dataset.studentId + '"]');
             const { error } = await sb.from('students').update({ goals: ta.value }).eq('id', t.dataset.studentId);

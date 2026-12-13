@@ -148,6 +148,21 @@
     document.head.appendChild(s);
   }
 
+  // One student's list in four numbers, for the Students table. Counts the same
+  // list the page shows: the open semester list, or the ideas list without one.
+  function currentList(lists) {
+    const open = lists.find(l => l.semester && l.status === 'open') || null;
+    const ideas = lists.find(l => !l.semester) || null;
+    return { open, ideas, list: open || ideas };
+  }
+  // responses: { itemId: { student: row, teacher: row } }
+  function summarize(isOpen, items, responses) {
+    const has = (i, role, k) => !!((responses[i.id] || {})[role] || {})[k];
+    return { open: !!isOpen, total: items.length,
+      heard: items.filter(i => has(i, 'student', 'listened')).length,
+      unmarked: items.filter(i => !has(i, 'teacher', 'vote')).length };
+  }
+
   function mount(el, opts) {
     injectCss();
     const o = Object.assign({ role: 'student', readOnly: false, toast: m => alert(m) }, opts);
@@ -164,13 +179,12 @@
       const { data: lists, error } = await o.sb.from('listening_lists').select('*')
         .eq('student_id', o.studentId).order('created_at', { ascending: false });
       if (error) { el.innerHTML = '<p class="lst-sub">Listening list unavailable: ' + esc(error.message) + '</p>'; return false; }
-      S.open = (lists || []).find(l => l.semester && l.status === 'open') || null;
-      S.ideas = (lists || []).find(l => !l.semester) || null;
-      S.list = S.open || S.ideas;
+      Object.assign(S, currentList(lists || []));
       S.items = []; S.resp = {}; S.singers = [];
       // One ongoing playlist per student, on the student record.
       const { data: stu, error: se } = await o.sb.from('students').select('playlist_url').eq('id', o.studentId).maybeSingle();
       S.playlist = (!se && stu && stu.playlist_url) || null;
+      await loadJury();
       if (S.list) {
         const [it, si] = await Promise.all([
           o.sb.from('listening_items').select('*').eq('list_id', S.list.id).order('sort_order'),
@@ -184,6 +198,15 @@
         }
       }
       return true;
+    }
+
+    // Is the student jurying in this list's semester? 'jurying', 'exempt' or
+    // 'unset'. Jury prompts show only while they are.
+    async function loadJury() {
+      S.jury = 'unset';
+      if (!S.open) return;
+      const { data, error } = await o.sb.from('jury_plans').select('status').eq('student_id', o.studentId).eq('semester', S.open.semester);
+      if (!error && data && data.length) S.jury = data[0].status === 'exempt' ? 'exempt' : 'jurying';
     }
 
     function r(item, role) { return (S.resp[item.id] || {})[role] || {}; }
@@ -267,7 +290,7 @@
 
       const acts = [];
       if (T && !o.readOnly) {
-        if (!item.jury_selection_id) acts.push('<button class="mini" data-act="jury" data-id="' + item.id + '">Propose for jury</button>');
+        if (S.open && !item.jury_selection_id) acts.push('<button class="mini" data-act="jury" data-id="' + item.id + '"' + (S.jury === 'exempt' ? ' hidden' : '') + '>Propose for jury</button>');
         if (!item.repertoire_id) acts.push('<button class="mini" data-act="torep" data-id="' + item.id + '">Move to repertoire</button>');
         acts.push('<button class="mini" data-act="up" data-id="' + item.id + '">Up</button>');
         acts.push('<button class="mini" data-act="down" data-id="' + item.id + '">Down</button>');
@@ -310,7 +333,9 @@
       cat.querySelector('.lst-catmeta').innerHTML = catMeta(shown);
       const p = el.querySelector('.lst-progress'); if (p) p.textContent = progressText();
       const j = el.querySelector('.lst-jury'); if (j) j.innerHTML = juryHtml();
+      tell();
     }
+    function tell() { if (o.onSummary) o.onSummary(summarize(S.open, S.items, S.resp)); }
 
     function catOf(i) {
       return i.category || (i.source === 'student' ? (T ? "Student's finds" : 'Your finds') : 'Other');
@@ -352,7 +377,7 @@
 
     function juryHtml() {
       const slots = SLOTS[o.programKey];
-      if (!slots || !S.open) return '';
+      if (!slots || !S.open || S.jury !== 'jurying') return '';
       const chosen = S.items.filter(i => i.jury_slot);
       let h = '<h3>Jury check</h3>';
       h += '<p class="lst-sub" style="margin: 0 0 0.3rem;">' + (T
@@ -483,7 +508,7 @@
       el.innerHTML = h;
     }
 
-    async function refresh() { if (await load()) render(); }
+    async function refresh() { if (await load()) { render(); tell(); } }
 
     // One save at a time. A note saves when you click away from it, so a click on
     // Yes would otherwise save alongside it and put the old note back.
@@ -666,9 +691,20 @@
       }
     });
 
+    // Jurying or not is set in the repertoire book; keep up with it without
+    // redrawing the list, so notes being typed stay put.
+    document.addEventListener('book:change', async e => {
+      if (e.detail.studentId !== o.studentId || !el.isConnected || !S.items) return;
+      const was = S.jury;
+      await loadJury();
+      if (S.jury === was) return;
+      const j = el.querySelector('.lst-jury'); if (j) j.innerHTML = juryHtml();
+      el.querySelectorAll('[data-act="jury"]').forEach(b => { b.hidden = S.jury === 'exempt'; });
+    });
+
     refresh();
     return { refresh };
   }
 
-  window.Listening = { mount, programKeyFor, SLOTS };
+  window.Listening = { mount, programKeyFor, SLOTS, currentList, summarize };
 })();

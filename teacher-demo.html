@@ -151,14 +151,7 @@
   .chip-opt.on { background: var(--teacher-soft); color: var(--teacher); border-color: var(--teacher); font-weight: 600; }
 
   /* Students */
-  .roster-row { border: 1px solid var(--line); border-radius: 6px; margin-bottom: 0.8rem; }
-  .roster-head {
-    width: 100%; display: flex; align-items: center; gap: 0.9rem; padding: 0.85rem 1rem;
-    background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
-  }
-  .roster-head strong { min-width: 9em; }
-  .roster-body { display: none; border-top: 1px solid var(--line); padding: 1rem; }
-  .roster-row.open .roster-body { display: block; }
+  .arch-row { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; padding: 0.6rem 0.2rem; border-top: 1px solid var(--line); }
 
   /* Repertoire board */
   .board-student { margin-bottom: 2rem; }
@@ -457,9 +450,7 @@
     <div id="roster"></div>
     <details style="margin-top: 1.5rem;">
       <summary style="cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);">Archived (1)</summary>
-      <div class="roster-row" style="margin-top: 0.6rem;">
-        <button class="roster-head"><strong>Sam Odeya</strong><span class="snap">12 lessons on record · graduated Spring 2026</span></button>
-      </div>
+      <div class="arch-row" style="margin-top: 0.6rem;"><strong>Sam Odeya</strong><span class="snap">12 lessons on record</span><button class="btn ghost" style="margin-left: auto;">View portal</button></div>
     </details>
   </section>
 
@@ -496,6 +487,7 @@
 <script src="js/listening.js"></script>
 <script src="js/listening-demo.js"></script>
 <script src="js/book.js"></script>
+<script src="js/roster.js"></script>
 <script>
   document.querySelectorAll('[data-page]').forEach(el => {
     el.addEventListener('click', () => {
@@ -583,9 +575,9 @@
       cond: [3.5, 3.5, null, 3.0, 3.5, 3.3, 3.0, 3.0, 3.5, 3.5, null, 3.5, 3.7, 3.7],
       voses: { Aug: [3.6, 5.0, 4.6], Sep: [3.9, 5.2, 4.8] },
       goals: 'Warmth back in the middle voice on sustained phrases\nFour pieces memorized for the Dec 11 jury\nSing through the transitional region without resetting the breath',
-      week: 'Last lesson Sep 15 · reflection submitted · 4 logs · 150 min · condition 3.6/5',
+      last: '2026-09-15', refl: 'done', logs: 4, weekMin: 150, weekCond: 3.6,
       ask: 'How do I find the narrowing on an EE vowel without spreading?',
-      flags: [], flagged: false,
+      flags: [],
       prog: 'MM Vocal Pedagogy · Dec 11 jury · 6 selections, memorized',
       slots: [
         { req: '1 operatic aria (opera or operetta)', piece: '"He Shall Feed His Flock"', phase: 0, phaseName: 'Translation + Characterization' },
@@ -607,9 +599,9 @@
       cond: [3.0, null, 2.6, 3.0, null, 2.2, 2.8, null, 2.6, null, 2.1, 2.4, null, 2.5],
       voses: { Aug: [3.4, 4.4, 4.2], Sep: [3.2, 4.2, 4.1] },
       goals: 'Marking strategy that survives full Hair rehearsals\nSix jury slots assigned by October\nRecovery routine after ensemble nights',
-      week: 'Last lesson Sep 11 · reflection due · 1 log · 95 min · condition 2.3/5',
+      last: '2026-09-11', refl: 'due', logs: 1, weekMin: 95, weekCond: 2.3,
       ask: 'My voice keeps giving out in the last hour of Hair rehearsal. Is that normal?',
-      flags: ['Sep 16: 95 min with condition 2.1/5', 'Average condition 2.3/5 this week'], flagged: true,
+      flags: ['Sep 16: 95 min with condition 2.1/5', 'Average condition 2.3/5 this week'],
       prog: 'MFA MT Vocal Pedagogy · Dec 11 jury · 6 selections, memorized',
       slots: [
         { req: 'A ballad', piece: '"If I Loved You"', phase: 1, phaseName: 'Text + Rhythm' },
@@ -627,9 +619,9 @@
       cond: [3.5, 3.8, null, 3.5, 4.0, null, 3.8, 3.8, 4.0, null, 3.8, 4.0, 4.0, 4.2],
       voses: { Aug: null, Sep: [3.1, 4.8, 4.4] },
       goals: 'A legit sound she trusts by juries\nDaily 20-minute practice habit',
-      week: 'Last lesson Sep 17 · log needs review · 3 logs · 80 min · condition 3.9/5',
+      last: '2026-09-17', review: true, refl: 'due', logs: 3, weekMin: 80, weekCond: 3.9,
       ask: null,
-      flags: [], flagged: false,
+      flags: [],
       prog: 'BFA Musical Theater, First Year · Dec 11 jury · 3 selections, memorized',
       slots: [
         { req: 'Legit selection', piece: '"Till There Was You"', phase: 4, phaseName: 'Memorization' },
@@ -641,23 +633,6 @@
         body: '<p><strong>Motor learning phase:</strong> Associative on the legit sound in exercises; cognitive in rep.</p>' }],
     },
   };
-
-  function miniStrip(d) {
-    const w = 220, hh = 54;
-    let svg = '<svg viewBox="0 0 ' + w + ' ' + hh + '" width="220" height="' + hh + '" aria-hidden="true" style="flex-shrink: 0;">';
-    const maxM = Math.max(60, ...d.mins);
-    d.mins.forEach((m, i) => {
-      if (!m) return;
-      const bh = Math.round(m / maxM * 26);
-      svg += '<rect x="' + (4 + i * 15.4) + '" y="' + (28 - bh) + '" width="10" height="' + bh + '" rx="1.5" fill="var(--student)" opacity="0.35"/>';
-    });
-    d.cond.forEach((c, i) => {
-      if (c == null) return;
-      svg += '<circle cx="' + (9 + i * 15.4) + '" cy="' + Math.round(52 - (c - 1) * 4.5) + '" r="2.2" fill="var(--ink)"/>';
-    });
-    svg += '<line x1="0" y1="29" x2="' + w + '" y2="29" stroke="var(--line)"/></svg>';
-    return svg;
-  }
 
   function railHtml(phase) {
     let out = '<span class="mini-rail">';
@@ -748,18 +723,12 @@
   }
 
   const roster = document.getElementById('roster');
-  Object.entries(AN).sort((a, b) => (b[1].flagged ? 1 : 0) - (a[1].flagged ? 1 : 0)).forEach(([key, d]) => {
+  // The table itself (js/roster.js) is the same code the real Students page runs.
+  // Riley's jury and listening figures come from the demo repertoire book and list.
+  const rows = Object.entries(AN).map(([key, d]) => {
     const filled = d.slots.filter(x => x.piece).length;
-    const row = document.createElement('div');
-    row.className = 'roster-row' + (d.flagged ? ' flagged' : '');
-    if (d.flagged) row.style.borderLeft = '3px solid var(--warn)';
-    row.innerHTML =
-      '<button class="roster-head" style="flex-wrap: wrap;">' +
-      '<strong>' + d.name + '</strong>' +
-      '<span class="snap" style="flex: 1 1 240px;">' + d.week + (d.flagged ? ' · <span class="flag">' + d.flags.length + ' flags</span>' : '') + '</span>' +
-      miniStrip(d) +
-      '</button>' +
-      '<div class="roster-body">' +
+    const ped = /^MM/.test(d.prog);
+    const body =
       (d.ask ? '<div class="ask"><b>They ask:</b> ' + d.ask + '</div>' : '') +
       d.flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + f + '</p>').join('') +
 
@@ -789,9 +758,30 @@
       '<div style="display: flex; gap: 0.5rem; margin-top: 1rem;">' +
       '<button class="btn ghost">View portal</button>' +
       '<button class="btn ghost" data-page="inbox">Reply in inbox</button>' +
-      '</div>' +
       '</div>';
-    roster.appendChild(row);
+    return { id: key, name: d.name, body, flags: d.flags.length, lastDate: d.last, needsReview: !!d.review, reflection: d.refl,
+      jury: ped ? demoJury() : { state: 'jurying', filled, total: d.slots.length }, listen: ped ? demoListening() : null,
+      logs: d.logs, minutes: d.weekMin, cond: d.weekCond };
+  });
+  function demoJury() {
+    const db = ListeningDemo.db;
+    return Book.juryStatus(Book.focusTerm(db.jury_terms), db.jury_plans, db.jury_selections, db.performance_events);
+  }
+  function demoListening() {
+    const db = ListeningDemo.db, resp = {}, cur = Listening.currentList(db.listening_lists);
+    db.listening_responses.forEach(r => { (resp[r.item_id] = resp[r.item_id] || {})[r.role] = r; });
+    return Listening.summarize(cur.open, db.listening_items, resp);
+  }
+  const table = Roster.mount(roster, rows, {
+    note: 'This week is the last 7 days. Condition is their own rating, averaged over those days.',
+    onOpen: (id, body) => {
+      // Repertoire book (in-memory only, fictional data), mounted when first opened
+      const bm = body.querySelector('.book-mount');
+      if (!bm || bm.dataset.mounted) return;
+      bm.dataset.mounted = '1';
+      Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
+        programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast, onSummary: jury => table.update(id, { jury }) });
+    },
   });
 
   // Listening list (in-memory only, fictional data), mounted when first opened
@@ -802,23 +792,9 @@
     Listening.mount(d.querySelector('.lst-mount'), {
       sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
       programKey: 'MM_Vocal_Pedagogy', firstName: 'Riley', toast: showToast,
+      onSummary: listen => table.update('riley', { listen }),
     });
   }, true);
-
-  // Roster expand (header click only)
-  document.querySelectorAll('.roster-head').forEach(h => {
-    h.addEventListener('click', () => {
-      const row = h.closest('.roster-row');
-      row.classList.toggle('open');
-      // Repertoire book (in-memory only, fictional data), mounted when first opened
-      const bm = row.querySelector('.book-mount');
-      if (bm && row.classList.contains('open') && !bm.dataset.mounted) {
-        bm.dataset.mounted = '1';
-        Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
-          programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast });
-      }
-    });
-  });
 
   // Goals save
   document.querySelectorAll('.save-goals').forEach(b => {
@@ -859,11 +835,12 @@
     }
   });
   function updateSlotCount(slot) {
-    const body = slot.closest('.roster-body');
+    const body = slot.closest('.ros-body');
     const h3 = body.querySelector('h3');
     const total = body.querySelectorAll('.slot').length;
     const filled = total - body.querySelectorAll('.slot.empty').length;
     h3.textContent = 'Repertoire · ' + filled + ' of ' + total + ' jury slots filled';
+    table.update(slot.closest('.ros-row').dataset.id, { jury: { state: 'jurying', filled, total } });
   }
 
   // Generate-now: on-demand forecast ahead of the morning run

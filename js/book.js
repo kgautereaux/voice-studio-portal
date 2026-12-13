@@ -12,6 +12,11 @@
 // The jury layer belongs to a semester: the focus semester is the first term
 // in jury_terms whose jury has not happened yet, so the page rolls over on
 // its own. Incomplete juries carry forward to their make-up date.
+// Students who are not jurying see no jury prompts. Recitals and other
+// performances (performance_events) sit beside the jury, or in place of it,
+// each with its own program chosen from the book.
+// A student always sees their own jury comments, one dropdown per semester,
+// newest first. The average grade is for the teacher only.
 (function () {
   'use strict';
 
@@ -51,6 +56,9 @@
 .bk .bk-slot { display: flex; flex-wrap: wrap; gap: 0.4rem 0.7rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid var(--line); }
 .bk .bk-slot .req { flex: 0 0 11rem; color: var(--muted); font-size: 12.5px; }
 .bk .bk-slot .pc { flex: 1 1 14rem; }
+.bk .bk-slot.prog { flex-wrap: nowrap; }
+.bk .bk-slot.prog .pc { flex: 1 1 0; min-width: 0; }
+.bk .bk-slot.prog .bk-btn { flex: none; }
 .bk .bk-slot.empty .pc { color: var(--muted); font-style: italic; }
 .bk select, .bk input[type=text] { width: auto; font: inherit; font-size: 12.5px; padding: 0.2rem 0.35rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); max-width: 100%; }
 .bk .bk-btn { font: inherit; font-size: 12px; padding: 0.15rem 0.55rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); cursor: pointer; }
@@ -76,6 +84,10 @@
 .bk .bk-cm { margin: 0.45rem 0 0.2rem; white-space: pre-line; }
 .bk .bk-cm b { display: block; font-size: 12px; }
 .bk .bk-add { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+.bk .bk-loc { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.bk .bk-new { margin-top: 0.8rem; }
+.bk .bk-new > summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.bk input[type=date] { width: auto; font: inherit; font-size: 12.5px; padding: 0.2rem 0.35rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); }
 .bk .bk-note { padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); margin: 0.3rem 0 0.5rem; }
 `;
     document.head.appendChild(s);
@@ -84,6 +96,58 @@
   function slotsFor(pk) {
     const S = (window.Listening && window.Listening.SLOTS) || {};
     return S[pk] || ['Selection 1', 'Selection 2', 'Selection 3'];
+  }
+
+  // The semester the jury layer is about: the first one whose jury is still ahead.
+  function focusTerm(terms) {
+    const t = today();
+    return terms.find(x => !x.jury_date || x.jury_date >= t) || terms[terms.length - 1] || null;
+  }
+  // One student's jury in a few numbers, for the Students table. Uses the same
+  // rules as the slots below, so the two always agree.
+  function juryStatus(term, plans, sels, events) {
+    const perfs = upcoming(events).map(e => ({ title: e.title, date: e.date, pieces: program(e).length }));
+    const count = p => {
+      const slots = slotsFor(p.program_key);
+      return { total: slots.length, filled: slots.filter(sl => sels.some(x => x.jury_plan_id === p.id && x.requirement_slot === sl && x.status === 'accepted')).length };
+    };
+    const owed = plans.find(owesMakeup);
+    const makeup = owed ? Object.assign(count(owed), { date: owed.makeup_date || null }) : null;
+    if (!term) return { state: 'none', makeup, perfs };
+    const plan = plans.find(p => p.semester === term.semester);
+    if (!plan) return { state: 'unset', makeup, perfs };
+    if (plan.status === 'exempt') return { state: 'exempt', makeup, perfs };
+    return Object.assign({ state: 'jurying', makeup, perfs }, count(plan));
+  }
+  // Upcoming recitals and performances, soonest first. The calendar sync also
+  // writes studio classes, rep lessons and juries to this table; those are left out.
+  const isPerf = e => ['recital', 'performance'].includes(e.event_type) && e.status !== 'cancelled';
+  const upcoming = events => (events || []).filter(e => isPerf(e) && e.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
+  // Program titles. Older rows hold the list as a JSON string.
+  function program(e) {
+    let p = e.repertoire;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (x) { p = p ? [p] : []; } }
+    return Array.isArray(p) ? p.filter(x => typeof x === 'string' && x) : [];
+  }
+  const owesMakeup = p => p.outcome === 'incomplete' && (!p.makeup_date || p.makeup_date >= today());
+
+  // What a student may load from their jury plans: everything but the grade.
+  const STUDENT_PLAN = 'id, student_id, semester, program_key, jury_date, status, outcome, makeup_date';
+  // Newest semester first, whether or not the semester is in jury_terms.
+  function termKey(sem) {
+    const m = /(spring|summer|fall)?\D*(\d{4})/i.exec(sem || '');
+    return m ? +m[2] * 10 + ({ spring: 1, summer: 2, fall: 3 }[(m[1] || '').toLowerCase()] || 0) : 0;
+  }
+  const byTerm = (a, b) => termKey(b.semester) - termKey(a.semester);
+  // A student's jury comments for the record download and the Juries panel:
+  // [{ semester, date, comments: [{ juror, comment }] }]
+  async function juryComments(sb, studentId) {
+    const { data: plans } = await sb.from('jury_plans').select(STUDENT_PLAN).eq('student_id', studentId);
+    const open = plans || [];
+    if (!open.length) return [];
+    const { data: cm } = await sb.from('jury_comments').select('*').in('jury_plan_id', open.map(p => p.id)).order('sort_order');
+    return open.map(p => ({ semester: p.semester, date: p.jury_date, comments: (cm || []).filter(c => c.jury_plan_id === p.id) }))
+      .filter(p => p.comments.length).sort(byTerm);
   }
 
   function mount(el, o) {
@@ -97,20 +161,21 @@
       const sid = o.studentId;
       const q = await Promise.all([
         o.sb.from('jury_terms').select('*').order('starts_on'),
-        o.sb.from('jury_plans').select('*').eq('student_id', sid),
+        o.sb.from('jury_plans').select(T ? '*' : STUDENT_PLAN).eq('student_id', sid),
         o.sb.from('repertoire').select('*').eq('student_id', sid),
         o.sb.from('repertoire_events').select('*').eq('student_id', sid),
+        o.sb.from('performance_events').select('id, date, event_type, title, repertoire, location, status').eq('student_id', sid).order('date'),
       ]);
       S.terms = q[0].data || []; S.plans = q[1].data || []; S.book = q[2].data || []; S.events = q[3].data || [];
+      S.perfs = (q[4].data || []).filter(isPerf); S.perfErr = !!q[4].error;
+      S.partial = !!(q[0].error || q[1].error || q[4].error);  // never summarize what did not load
       const pids = S.plans.map(p => p.id);
       S.sels = []; S.comments = [];
       if (pids.length) {
         S.sels = (await o.sb.from('jury_selections').select('*').in('jury_plan_id', pids)).data || [];
-        if (T) S.comments = (await o.sb.from('jury_comments').select('*').in('jury_plan_id', pids).order('sort_order')).data || [];
+        S.comments = (await o.sb.from('jury_comments').select('*').in('jury_plan_id', pids).order('sort_order')).data || [];
       }
-      const t = today();
-      S.focus = S.terms.find(x => !x.jury_date || x.jury_date >= t) || S.terms[S.terms.length - 1] || null;
-      S.termOf = sem => S.terms.find(x => x.semester === sem) || {};
+      S.focus = focusTerm(S.terms);
     }
 
     function pieceInfo(r) {
@@ -169,21 +234,23 @@
       const first = (o.firstName || '').trim();
       let h = '';
       // Incomplete juries carry forward to their make-up date.
-      S.plans.filter(p => p.outcome === 'incomplete' && (!p.makeup_date || p.makeup_date >= today())).forEach(p => {
+      S.plans.filter(owesMakeup).forEach(p => {
         h += '<h4>' + esc(p.semester) + ' make-up jury' + (p.makeup_date ? ' · ' + fmt(p.makeup_date) : '') + '</h4>';
         h += '<p class="bk-sub">Incomplete from ' + esc(p.semester) + '.</p>' + slotRows(p);
       });
       if (!S.focus) return h;
       const sem = S.focus.semester;
       const plan = S.plans.find(p => p.semester === sem);
-      h += '<h4>' + esc(sem) + ' jury' + (S.focus.jury_date ? ' · ' + fmt(S.focus.jury_date) : '') + '</h4>';
+      // A student sees a jury only when they have one.
+      if (!T && (!plan || plan.status === 'exempt')) return h;
+      if (!plan || plan.status !== 'exempt') h += '<h4>' + esc(sem) + ' jury' + (S.focus.jury_date ? ' · ' + fmt(S.focus.jury_date) : '') + '</h4>';
       if (!plan) {
         if (T && !ro) {
           h += '<p class="bk-sub">Is ' + esc(first || 'this student') + ' jurying in ' + esc(sem) + '?</p>' +
             (o.programKey ? '<button class="bk-btn pri" data-act="jurying">Jurying</button> ' : '') +
             '<button class="bk-btn" data-act="not-jurying">Not jurying</button>' +
             (o.programKey ? '' : '<p class="bk-sub">No jury requirements are set up for this program yet.</p>');
-        } else h += '<p class="bk-sub">' + (T ? 'Not set yet.' : 'Your jury plan for ' + esc(sem) + ' is not set yet.') + '</p>';
+        } else h += '<p class="bk-sub">Not set yet.</p>';
       } else if (plan.status === 'exempt') {
         h += '<p class="bk-sub">Not jurying in ' + esc(sem) + (plan.exemption_reason && plan.exemption_reason !== 'Not jurying this semester' ? ' (' + esc(plan.exemption_reason) + ')' : '') + '.' +
           (T && !ro && o.programKey ? ' <button class="bk-btn" data-act="plan-status" data-id="' + plan.id + '" data-to="planning">Change to jurying</button>' : '') + '</p>';
@@ -191,6 +258,32 @@
         h += slotRows(plan);
         if (T && !ro && !S.sels.some(x => x.jury_plan_id === plan.id && x.status === 'accepted'))
           h += '<p class="bk-sub"><button class="bk-btn" data-act="plan-status" data-id="' + plan.id + '" data-to="exempt">Not jurying after all</button></p>';
+      }
+      return h;
+    }
+
+    function perfHtml() {
+      const edit = T && !ro;
+      const live = S.book.filter(r => pieceInfo(r).state !== 'retired');
+      let h = '';
+      upcoming(S.perfs).forEach(e => {
+        const list = program(e);
+        h += '<h4>' + esc(e.title) + ' · ' + fmt(e.date) + (e.location ? ' <span class="bk-loc">' + esc(e.location) + '</span>' : '') + '</h4>';
+        if (!list.length) h += '<p class="bk-sub">No pieces chosen yet.</p>';
+        list.forEach((t, i) => {
+          const r = S.book.find(b => sameTitle(b.title, t)), inf = r ? pieceInfo(r) : null;
+          h += '<div class="bk-slot prog"><span class="pc">' + esc(t) + (r && r.composer && !t.includes('(') ? ' <small>' + esc(r.composer) + '</small>' : '') +
+            (inf ? ' <span class="tag">' + esc(STATES.find(s => s[0] === inf.state)[1]) + (inf.lessons ? ', ' + inf.lessons + (inf.lessons === 1 ? ' lesson' : ' lessons') : '') + '</span>' : '') + '</span>' +
+            (edit ? '<button class="bk-btn" data-act="prog-drop" data-id="' + e.id + '" data-i="' + i + '" aria-label="Take ' + esc(t) + ' off ' + esc(e.title) + '">Take off</button>' : '') + '</div>';
+        });
+        if (edit) h += '<div class="bk-add"><select data-act="prog-add" data-id="' + e.id + '" aria-label="Add a piece to ' + esc(e.title) + '"><option value="">Add a piece from the book</option>' +
+          live.filter(r => !list.some(t => sameTitle(t, r.title))).map(r => '<option value="' + r.id + '">' + esc(r.title) + '</option>').join('') + '<option value="__other">Another piece...</option></select>' +
+          '<button class="bk-btn" data-act="perf-del" data-id="' + e.id + '">Remove performance</button></div>';
+      });
+      if (S.perfErr && T) h += '<p class="bk-sub">Could not load recitals and performances.</p>';
+      else if (edit) {
+        h += '<details class="bk-new"' + (S.newPerf ? ' open' : '') + '><summary>Add a recital or performance</summary><form class="bk-add" data-act="perf-add"><input type="text" name="t" placeholder="Recital, capstone, audition..." aria-label="What is it?" required>' +
+          '<input type="date" name="d" min="' + today() + '" aria-label="Date" required><button class="bk-btn" type="submit">Add</button></form></details>';
       }
       return h;
     }
@@ -209,7 +302,8 @@
           if (inf.lessons) meta.push(inf.lessons + (inf.lessons === 1 ? ' lesson' : ' lessons'));
           if (inf.last) meta.push('last ' + fmt(inf.last));
           h += '<div class="bk-pc"><span class="t">' + esc(r.title) + (r.composer ? ' <small>' + esc(r.composer) + '</small>' : '') +
-            inf.juries.map(s => '<span class="tag">' + esc(s) + ' jury</span>').join('') + '</span>' +
+            inf.juries.map(s => '<span class="tag">' + esc(s) + ' jury</span>').join('') +
+            S.perfs.filter(e => program(e).some(t => sameTitle(t, r.title))).map(e => '<span class="tag">' + esc(e.title) + '</span>').join('') + '</span>' +
             '<span class="m">' + esc(meta.join(' · ')) + '</span>' +
             (/^https:\/\//.test(r.sheet_music_url || '') ? '<a class="bk-music" href="' + esc(r.sheet_music_url) + '" target="_blank" rel="noopener">Music</a>' : '') +
             rail(r);
@@ -224,32 +318,46 @@
       return h;
     }
 
+    const sungFor = p => S.events.filter(e => e.kind === 'jury' && e.jury_plan_id === p.id)
+      .map(e => (S.book.find(r => r.id === e.repertoire_id) || {}).title).filter(Boolean);
+    const commentsHtml = cm => cm.map(c => '<div class="bk-cm"><b>' + esc(c.juror) + '</b>' + esc(c.comment) + '</div>').join('');
+
+    // The student's side: comments only, no grade.
+    function commentsSection() {
+      const list = S.plans.filter(p => S.comments.some(c => c.jury_plan_id === p.id)).sort(byTerm);
+      if (!list.length) return '';
+      return '<h4>Jury comments</h4>' + list.map(p => {
+        const cm = S.comments.filter(c => c.jury_plan_id === p.id), sung = sungFor(p);
+        return '<details class="bk-hist"><summary><strong>' + esc(p.semester) + '</strong> · ' + cm.length + (cm.length === 1 ? ' juror' : ' jurors') +
+          (sung.length ? ' · ' + esc(sung.join(', ')) : '') + '</summary>' + commentsHtml(cm) + '</details>';
+      }).join('');
+    }
+
     function historyHtml() {
       if (!T) return '';
       const past = S.plans.filter(p => !(S.focus && p.semester === S.focus.semester && !p.outcome) && (p.outcome || S.comments.some(c => c.jury_plan_id === p.id)))
-        .sort((a, b) => (S.termOf(b.semester).starts_on || b.semester).localeCompare(S.termOf(a.semester).starts_on || a.semester));
+        .sort(byTerm);
       if (!past.length) return '';
       let h = '<h4>Jury history</h4>';
       past.forEach(p => {
-        const sung = S.events.filter(e => e.kind === 'jury' && e.jury_plan_id === p.id)
-          .map(e => (S.book.find(r => r.id === e.repertoire_id) || {}).title).filter(Boolean);
+        const sung = sungFor(p);
         const cm = S.comments.filter(c => c.jury_plan_id === p.id);
         const label = p.outcome === 'juried' ? 'Juried' : p.outcome === 'incomplete' ? 'Incomplete' + (p.makeup_date ? ', make-up ' + fmt(p.makeup_date) : '') : p.outcome === 'withdrawn' ? 'Withdrawn' : 'No result yet';
         h += '<details class="bk-hist"><summary><strong>' + esc(p.semester) + '</strong> · ' + esc(label) +
           (p.average_grade != null ? ' · overall ' + esc(Number(p.average_grade).toFixed(2)) : '') +
-          (sung.length ? ' · ' + esc(sung.join(', ')) : '') + (cm.length ? ' · ' + cm.length + ' comments' : '') + '</summary>' +
-          (cm.length ? cm.map(c => '<div class="bk-cm"><b>' + esc(c.juror) + '</b>' + esc(c.comment) + '</div>').join('') : '<p class="bk-sub">No comments stored.</p>') +
+          (sung.length ? ' · ' + esc(sung.join(', ')) : '') + (cm.length ? ' · ' + cm.length + (cm.length === 1 ? ' comment' : ' comments') : '') + '</summary>' +
+          (cm.length ? commentsHtml(cm) : '<p class="bk-sub">No comments stored.</p>') +
           '</details>';
       });
       return h;
     }
 
     function render() {
-      el.innerHTML = juryHtml() + bookHtml() + historyHtml();
+      el.innerHTML = juryHtml() + perfHtml() + (T ? '' : commentsSection()) + bookHtml() + historyHtml();
     }
 
     async function refresh() {
-      try { await load(); render(); }
+      try { await load(); render(); if (o.onSummary) o.onSummary(S.partial ? null : juryStatus(S.focus, S.plans, S.sels, S.perfs)); }
       catch (e) { el.innerHTML = '<p class="bk-sub">Could not load the repertoire book.</p>'; console.error(e); }
     }
 
@@ -258,6 +366,8 @@
       if (error) { o.toast && o.toast('Error: ' + error.message); return; }
       if (msg && o.toast) o.toast(msg);
       await refresh();
+      // The listening list shows its jury check only while the student is jurying.
+      document.dispatchEvent(new CustomEvent('book:change', { detail: { studentId: o.studentId } }));
       if (o.onChange) o.onChange();
     }
 
@@ -273,6 +383,14 @@
       if (a === 'retire') act(() => o.sb.from('repertoire').update({ status: 'shelved' }).eq('id', b.dataset.id), 'Retired');
       else if (a === 'restore') act(() => o.sb.from('repertoire').update({ status: 'in_progress' }).eq('id', b.dataset.id), 'Back in the book');
       else if (a === 'slot-clear') act(() => o.sb.from('jury_selections').update({ status: 'dropped' }).eq('id', b.dataset.id), 'Slot cleared');
+      else if (a === 'prog-drop') {
+        const ev = S.perfs.find(x => x.id === b.dataset.id);
+        saveProgram(ev, program(ev).filter((t, i) => i !== +b.dataset.i), 'Taken off ' + ev.title);
+      } else if (a === 'perf-del') {
+        const ev = S.perfs.find(x => x.id === b.dataset.id);
+        if (!confirm('Remove "' + ev.title + '" and its program? The pieces stay in the book.')) return;
+        act(() => o.sb.from('performance_events').delete().eq('id', ev.id), 'Removed');
+      }
       else if (a === 'jurying' || a === 'not-jurying') {
         const row = { student_id: o.studentId, semester: S.focus.semester, program_key: o.programKey || 'none', jury_date: S.focus.jury_date || null,
           status: a === 'jurying' ? 'planning' : 'exempt' };
@@ -283,7 +401,11 @@
       }
     });
 
-    el.addEventListener('change', e => {
+    const saveProgram = (ev, list, msg) => act(() => o.sb.from('performance_events').update({ repertoire: list }).eq('id', ev.id), msg);
+
+    el.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('bk-new')) S.newPerf = e.target.open; }, true);
+
+    el.addEventListener('change', async e => {
       const s = e.target;
       if (s.tagName !== 'SELECT' || !s.value || !T || ro) return;
       if (s.dataset.act === 'slot-fill') {
@@ -296,12 +418,34 @@
         }
         act(() => o.sb.from('jury_selections').insert({ jury_plan_id: s.dataset.plan, requirement_slot: s.dataset.slot,
           title, composer, status: 'accepted', proposed_by: 'teacher' }), 'Put on the jury: ' + s.dataset.slot);
+      } else if (s.dataset.act === 'prog-add') {
+        const ev = S.perfs.find(x => x.id === s.dataset.id);
+        let title;
+        if (s.value === '__other') {
+          title = (prompt('Title') || '').trim(); if (!title) { s.value = ''; return; }
+          // A piece being prepared belongs in the book too.
+          if (!S.book.some(r => sameTitle(r.title, title))) {
+            const composer = (prompt('Composer or show (optional)') || '').trim() || null;
+            const { error } = await o.sb.from('repertoire').insert({ student_id: o.studentId, title, composer, status: 'in_progress', proposed_by: 'teacher' });
+            if (error) { s.value = ''; o.toast && o.toast('Error: ' + error.message); return; }
+          }
+        } else title = S.book.find(x => x.id === s.value).title;
+        saveProgram(ev, program(ev).concat(title), 'Added to ' + ev.title);
       } else if (s.dataset.act === 'accept') {
         act(() => o.sb.from('jury_selections').update({ status: 'accepted', requirement_slot: s.value }).eq('id', s.dataset.id), 'Accepted into ' + s.value);
       }
     });
 
     el.addEventListener('submit', e => {
+      const p = e.target.closest('form[data-act="perf-add"]');
+      if (p) {
+        e.preventDefault();
+        const t = p.t.value.trim(); if (!t || !p.d.value) return;
+        S.newPerf = false;
+        act(() => o.sb.from('performance_events').insert({ student_id: o.studentId, title: t, date: p.d.value,
+          event_type: /recital|capstone/i.test(t) ? 'recital' : 'performance', status: 'upcoming', repertoire: [] }), 'Added: ' + t);
+        return;
+      }
       const f = e.target.closest('form[data-act="add"]');
       if (!f) return;
       e.preventDefault();
@@ -314,5 +458,5 @@
     return { refresh };
   }
 
-  window.Book = { mount, PHASES };
+  window.Book = { mount, PHASES, focusTerm, juryStatus, juryComments };
 })();

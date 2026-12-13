@@ -44,8 +44,8 @@
   db.performance_events.push({ id: 'E1', student_id: STUDENT, date: ago(-60), event_type: 'recital', title: 'Studio recital', location: 'Recital Hall',
     repertoire: ['Mandoline', 'The Salley Gardens'], status: 'upcoming' });
   db.jury_plans.push(
-    { id: 'P1', student_id: STUDENT, semester: 'Fall 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-12-05', outcome: 'juried', average_grade: 94.5 },
-    { id: 'P0', student_id: STUDENT, semester: 'Spring 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-05-08', outcome: 'juried', average_grade: 92 },
+    { id: 'P1', student_id: STUDENT, semester: 'Fall 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-12-05', outcome: 'juried' },
+    { id: 'P0', student_id: STUDENT, semester: 'Spring 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-05-08', outcome: 'juried' },
     { id: 'P2', student_id: STUDENT, semester: 'Spring 2027', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: null });
   db.jury_selections.push(
     { id: 'J1', jury_plan_id: 'P1', requirement_slot: 'Operatic aria', title: 'Vedrai, carino', status: 'accepted' },

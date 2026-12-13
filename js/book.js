@@ -16,7 +16,7 @@
 // performances (performance_events) sit beside the jury, or in place of it,
 // each with its own program chosen from the book.
 // A student always sees their own jury comments, one dropdown per semester,
-// newest first. The average grade is for the teacher only.
+// newest first. Number grades are not kept in the portal.
 (function () {
   'use strict';
 
@@ -131,7 +131,7 @@
   }
   const owesMakeup = p => p.outcome === 'incomplete' && (!p.makeup_date || p.makeup_date >= today());
 
-  // What a student may load from their jury plans: everything but the grade.
+  // What the student page loads from their jury plans.
   const STUDENT_PLAN = 'id, student_id, semester, program_key, jury_date, status, outcome, makeup_date';
   // Newest semester first, whether or not the semester is in jury_terms.
   function termKey(sem) {
@@ -322,7 +322,7 @@
       .map(e => (S.book.find(r => r.id === e.repertoire_id) || {}).title).filter(Boolean);
     const commentsHtml = cm => cm.map(c => '<div class="bk-cm"><b>' + esc(c.juror) + '</b>' + esc(c.comment) + '</div>').join('');
 
-    // The student's side: comments only, no grade.
+    // The student's side: comments only.
     function commentsSection() {
       const list = S.plans.filter(p => S.comments.some(c => c.jury_plan_id === p.id)).sort(byTerm);
       if (!list.length) return '';
@@ -344,7 +344,6 @@
         const cm = S.comments.filter(c => c.jury_plan_id === p.id);
         const label = p.outcome === 'juried' ? 'Juried' : p.outcome === 'incomplete' ? 'Incomplete' + (p.makeup_date ? ', make-up ' + fmt(p.makeup_date) : '') : p.outcome === 'withdrawn' ? 'Withdrawn' : 'No result yet';
         h += '<details class="bk-hist"><summary><strong>' + esc(p.semester) + '</strong> · ' + esc(label) +
-          (p.average_grade != null ? ' · overall ' + esc(Number(p.average_grade).toFixed(2)) : '') +
           (sung.length ? ' · ' + esc(sung.join(', ')) : '') + (cm.length ? ' · ' + cm.length + (cm.length === 1 ? ' comment' : ' comments') : '') + '</summary>' +
           (cm.length ? commentsHtml(cm) : '<p class="bk-sub">No comments stored.</p>') +
           '</details>';

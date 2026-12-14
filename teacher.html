@@ -431,9 +431,9 @@ const CATEGORY_LABELS = {
 };
 
 const JURY_REQUIREMENTS = {
-    'MFA_MT_Vocal_Pedagogy': ['Golden Age MT', 'Ballad', 'Up-tempo', 'Jazz/Folk/Rock/Pop', 'Contemporary MT (post-2000)', 'English art song', 'Wildcard'],
-    'MM_Vocal_Pedagogy': ['Operatic aria', 'MT standard (belt or legit)', 'Art song 1', 'Art song 2', 'Art song 3', 'Art song 4', 'Wildcard'],
-    'BFA_MT_Sophomore': ['32-bar cut', 'Legit selection', 'Additional selection 1', 'Additional selection 2', 'Wildcard']
+    'MFA_MT_Vocal_Pedagogy': ['Mid-century musical theater', 'Ballad', 'Up-tempo', 'Jazz/Folk/Rock/Pop', 'Contemporary MT (post-2000)', 'English art song', 'Wildcard'],
+    'MM_Vocal_Pedagogy': ['Operatic aria', 'MT standard (lofted or belted)', 'Art song 1', 'Art song 2', 'Art song 3', 'Art song 4', 'Wildcard'],
+    'BFA_MT_Sophomore': ['32-bar cut', 'Mid-century musical theater (lofted)', 'Additional selection 1', 'Additional selection 2', 'Wildcard']
 };
 
 function programKeyFromDegree(degree) {
@@ -739,12 +739,12 @@ function inlineFormat(text) {
 
 
 const JURY_SLOTS = {
-    MFA_MT_Vocal_Pedagogy: ['Golden Age MT', 'Ballad', 'Up-tempo', 'Jazz/Folk/Rock/Pop', 'Contemporary MT (post-2000)', 'English art song'],
-    MM_Vocal_Pedagogy: ['Operatic aria', 'MT standard (belt or legit)', 'Art song 1', 'Art song 2', 'Art song 3', 'Art song 4'],
-    BFA_MT_Year1: ['Legit selection', '32-bar cut', 'Additional selection'],
-    BFA_MT_Sophomore: ['Legit selection', '32-bar cut', 'Additional selection', 'Wildcard'],
-    BFA_MT_Junior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Legit selection'],
-    BFA_MT_Senior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Legit selection'],
+    MFA_MT_Vocal_Pedagogy: ['Mid-century musical theater', 'Ballad', 'Up-tempo', 'Jazz/Folk/Rock/Pop', 'Contemporary MT (post-2000)', 'English art song'],
+    MM_Vocal_Pedagogy: ['Operatic aria', 'MT standard (lofted or belted)', 'Art song 1', 'Art song 2', 'Art song 3', 'Art song 4'],
+    BFA_MT_Year1: ['Mid-century musical theater (lofted)', '32-bar cut', 'Additional selection'],
+    BFA_MT_Sophomore: ['Mid-century musical theater (lofted)', '32-bar cut', 'Additional selection', 'Wildcard'],
+    BFA_MT_Junior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Mid-century musical theater (lofted)'],
+    BFA_MT_Senior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Mid-century musical theater (lofted)'],
 };
 function programKeyFor(student) {
     const p = (student.degree_program || '').toLowerCase();

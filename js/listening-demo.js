@@ -66,8 +66,8 @@
     ['French songs', 'Mandoline', 'Claude Debussy', null, 'French', 'Impressionist', 'Quick', 'Light and playful; good for quick, clear French.', 'teacher'],
     ['English and American songs', 'The Salley Gardens', 'arr. Benjamin Britten', 'Folk Song Arrangements', 'English', '20th c.', 'Slow', 'A simple folk line. Listen for a plain, warm sound.', 'teacher'],
     ['English and American songs', 'Sure on this shining night', 'Samuel Barber', null, 'English', '20th c. American', 'Moderate', 'A long, warm line over a walking piano.', 'teacher'],
-    ['Musical theater, legit', 'Will He Like Me?', 'Jerry Bock', 'She Loves Me', 'English', 'Golden Age', 'Moderate', 'A legit ballad that sits in the middle and lifts gently.', 'teacher'],
-    ['Musical theater, legit', 'Vanilla Ice Cream', 'Jerry Bock', 'She Loves Me', 'English', 'Golden Age', 'Quick', 'A coloratura showpiece in a musical. My own find.', 'student'],
+    ['Mid-century musical theater, lofted', 'Will He Like Me?', 'Jerry Bock', 'She Loves Me', 'English', '1960s', 'Moderate', 'A lofted ballad that sits in the middle and lifts gently.', 'teacher'],
+    ['Mid-century musical theater, lofted', 'Vanilla Ice Cream', 'Jerry Bock', 'She Loves Me', 'English', '1960s', 'Quick', 'A coloratura showpiece in a musical. My own find.', 'student'],
   ];
   items.forEach((x, n) => db.listening_items.push({
     id: 'I' + (n + 1), list_id: 'L1', category: x[0], title: x[1], composer: x[2], work: x[3], language: x[4],

@@ -15,12 +15,12 @@
   // Jury slots by program. Mirrors JURY_SLOTS in teacher.html until the jury
   // rules move into one editable source.
   const SLOTS = {
-    MFA_MT_Vocal_Pedagogy: ['Golden Age MT', 'Ballad', 'Up-tempo', 'Jazz/Folk/Rock/Pop', 'Contemporary MT (post-2000)', 'English art song'],
-    MM_Vocal_Pedagogy: ['Operatic aria', 'MT standard (belt or legit)', 'Art song 1', 'Art song 2', 'Art song 3', 'Art song 4'],
-    BFA_MT_Year1: ['Legit selection', '32-bar cut', 'Additional selection'],
-    BFA_MT_Sophomore: ['Legit selection', '32-bar cut', 'Additional selection', 'Wildcard'],
-    BFA_MT_Junior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Legit selection'],
-    BFA_MT_Senior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Legit selection'],
+    MFA_MT_Vocal_Pedagogy: ['Mid-century musical theater', 'Ballad', 'Up-tempo', 'Jazz/Folk/Rock/Pop', 'Contemporary MT (post-2000)', 'English art song'],
+    MM_Vocal_Pedagogy: ['Operatic aria', 'MT standard (lofted or belted)', 'Art song 1', 'Art song 2', 'Art song 3', 'Art song 4'],
+    BFA_MT_Year1: ['Mid-century musical theater (lofted)', '32-bar cut', 'Additional selection'],
+    BFA_MT_Sophomore: ['Mid-century musical theater (lofted)', '32-bar cut', 'Additional selection', 'Wildcard'],
+    BFA_MT_Junior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Mid-century musical theater (lofted)'],
+    BFA_MT_Senior: ['32-bar cut', 'Additional selection', 'Wildcard', 'Mid-century musical theater (lofted)'],
   };
   const BASIC_LANGS = ['English', 'French', 'German', 'Italian'];
   const VOTES = [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']];

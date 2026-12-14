@@ -2,13 +2,14 @@
 // by the Studio page (role 'teacher') and the student Repertoire page
 // (role 'student'). Demos run the same code on fictional in-memory data.
 //
-// The book is every piece in the student's repertoire table. Each piece's
-// state comes from its history (repertoire_events) and learning phase:
+// The current book is what the student is working on or has ready. The
+// repertoire archive is everything set aside (status shelved). Student
+// and teacher can both move a piece between them; nothing moves on its own.
+// A current piece's state comes from its history (repertoire_events) and phase:
 //   Active     performance ready and worked in the last 6 weeks
 //   Learning   being learned and worked in the last 6 weeks
 //   Exploring  in the book, not yet worked in a lesson
 //   Resting    not worked in the last 6 weeks
-//   Retired    taken out of rotation (status shelved)
 // The jury layer belongs to a semester: the focus semester is the first term
 // in jury_terms whose jury has not happened yet, so the page rolls over on
 // its own. Incomplete juries carry forward to their make-up date.
@@ -37,9 +38,10 @@
     ['learning', 'Learning', 'Being learned now'],
     ['exploring', 'Exploring', 'In the book, not started in lessons yet'],
     ['resting', 'Resting', 'Not sung in the last 6 weeks'],
-    ['retired', 'Retired', 'Out of rotation'],
+    ['archived', 'Archived', ''],
   ];
   const RECENT_DAYS = 42;
+  const isArchived = r => r.status === 'shelved';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -72,6 +74,9 @@
 .bk .bk-grp > summary { cursor: pointer; font-weight: 600; font-size: 12.5px; list-style: none; }
 .bk .bk-grp > summary::-webkit-details-marker { display: none; }
 .bk .bk-grp > summary .n { color: var(--muted); font-weight: 400; }
+.bk .bk-arch { margin-top: 1.2rem; }
+.bk .bk-arch > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.bk .bk-arch > summary .n { color: var(--muted); font-weight: 400; font-size: 12.5px; }
 .bk .bk-pc { display: flex; flex-wrap: wrap; gap: 0.25rem 0.7rem; align-items: center; padding: 0.35rem 0; border-top: 1px solid var(--line); }
 .bk .bk-pc .t { flex: 1 1 14rem; }
 .bk .bk-pc .t small { color: var(--muted); }
@@ -203,21 +208,25 @@
       const last = ev.reduce((m, e) => (e.event_date > m ? e.event_date : m), '');
       const juries = ev.filter(e => e.kind === 'jury').map(e => (S.plans.find(p => p.id === e.jury_plan_id) || {}).semester).filter(Boolean);
       let state;
-      if (r.status === 'shelved' || r.status === 'retired') state = 'retired';
+      if (isArchived(r)) state = 'archived';
       else if (!last) state = r.learning_phase === 'performance_ready' && !lessons && r.created_at && daysSince(r.created_at) > RECENT_DAYS ? 'resting' : 'exploring';
       else if (daysSince(last) > RECENT_DAYS) state = 'resting';
       else state = r.learning_phase === 'performance_ready' ? 'active' : 'learning';
       return { lessons, last, juries, state };
     }
 
-    // Every jury and performance a piece is on, past juries first.
-    function sungOn(r, inf) {
-      const ahead = S.sels.filter(x => x.status === 'accepted' && sameTitle(x.title, r.title))
+    // Juries and performances still ahead that a piece is on.
+    function comingUp(r) {
+      const juries = S.sels.filter(x => x.status === 'accepted' && sameTitle(x.title, r.title))
         .map(x => S.plans.find(p => p.id === x.jury_plan_id))
         .filter(p => p && (owesMakeup(p) || (!p.outcome && p.status !== 'exempt' && S.focus && p.semester === S.focus.semester)))
         .map(p => p.semester + (p.outcome === 'incomplete' ? ' make-up jury' : ' jury'));
-      const perfs = S.perfs.filter(e => program(e).some(t => sameTitle(t, r.title))).map(e => e.title);
-      return [...new Set(inf.juries.map(s => s + ' jury').concat(ahead, perfs))];
+      return juries.concat(perfsWith(r, upcoming(S.perfs)));
+    }
+    const perfsWith = (r, list) => list.filter(e => program(e).some(t => sameTitle(t, r.title))).map(e => e.title);
+    // Everything a piece has been or will be sung on, past juries first.
+    function sungOn(r, inf) {
+      return [...new Set(inf.juries.map(s => s + ' jury').concat(comingUp(r), perfsWith(r, S.perfs)))];
     }
 
     function rail(r) {
@@ -230,7 +239,7 @@
     function slotRows(plan) {
       const slots = slotsFor(plan.program_key);
       const sels = S.sels.filter(x => x.jury_plan_id === plan.id);
-      const live = S.book.filter(r => pieceInfo(r).state !== 'retired');
+      const live = S.book.filter(r => !isArchived(r));
       let h = '';
       slots.forEach(sl => {
         const sel = sels.find(x => x.requirement_slot === sl && x.status === 'accepted');
@@ -293,7 +302,7 @@
 
     function perfHtml() {
       const edit = T && !ro;
-      const live = S.book.filter(r => pieceInfo(r).state !== 'retired');
+      const live = S.book.filter(r => !isArchived(r));
       let h = '';
       upcoming(S.perfs).forEach(e => {
         const list = program(e);
@@ -320,29 +329,31 @@
     function bookHtml() {
       const groups = {};
       S.book.forEach(r => { const inf = pieceInfo(r); (groups[inf.state] = groups[inf.state] || []).push([r, inf]); });
-      let h = '<h4>' + (T ? 'Book' : 'Your book') + ' · ' + S.book.filter(r => pieceInfo(r).state !== 'retired').length + ' pieces</h4>';
-      if (!S.book.length) h += '<p class="bk-sub">No pieces yet.</p>';
+      const byLast = list => list.sort((a, b) => (b[1].last || '').localeCompare(a[1].last || '') || a[0].title.localeCompare(b[0].title));
+      const count = n => n + (n === 1 ? ' piece' : ' pieces');
+      const row = ([r, inf]) => {
+        const meta = [], arch = isArchived(r);
+        if (inf.lessons) meta.push(inf.lessons + (inf.lessons === 1 ? ' lesson' : ' lessons'));
+        if (inf.last) meta.push('last ' + fmt(inf.last) + (arch ? ', ' + String(inf.last).slice(0, 4) : ''));
+        return '<div class="bk-pc"><span class="t">' + esc(r.title) + (r.composer ? ' <small>' + esc(r.composer) + '</small>' : '') +
+          sungOn(r, inf).map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</span>' +
+          '<span class="m">' + esc(meta.join(' · ')) + '</span>' +
+          (/^https:\/\//.test(r.sheet_music_url || '') ? '<a class="bk-music" href="' + esc(r.sheet_music_url) + '" target="_blank" rel="noopener">Music</a>' : '') +
+          (arch ? '' : rail(r)) +
+          (ro ? '' : '<button type="button" class="bk-btn" data-act="' + (arch ? 'unarchive' : 'archive') + '" data-id="' + r.id + '" aria-label="' + (arch ? 'Move ' + esc(r.title) + ' back to the current book' : 'Archive ' + esc(r.title)) + '">' + (arch ? 'Back to current book' : 'Archive') + '</button>') +
+          '</div>';
+      };
+      const archive = byLast(groups.archived || []), current = S.book.length - archive.length;
+      let h = '<h4>Current book · ' + count(current) + '</h4>';
+      if (!current) h += '<p class="bk-sub">No pieces in the current book.</p>';
       STATES.forEach(([key, label, hint]) => {
-        const list = (groups[key] || []).sort((a, b) => (b[1].last || '').localeCompare(a[1].last || '') || a[0].title.localeCompare(b[0].title));
-        if (!list.length) return;
-        h += '<details class="bk-grp"' + (key === 'retired' ? '' : ' open') + '><summary>' + label + ' <span class="n">' + list.length + ' · ' + hint + '</span></summary>';
-        list.forEach(([r, inf]) => {
-          const meta = [];
-          if (inf.lessons) meta.push(inf.lessons + (inf.lessons === 1 ? ' lesson' : ' lessons'));
-          if (inf.last) meta.push('last ' + fmt(inf.last));
-          h += '<div class="bk-pc"><span class="t">' + esc(r.title) + (r.composer ? ' <small>' + esc(r.composer) + '</small>' : '') +
-            sungOn(r, inf).map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</span>' +
-            '<span class="m">' + esc(meta.join(' · ')) + '</span>' +
-            (/^https:\/\//.test(r.sheet_music_url || '') ? '<a class="bk-music" href="' + esc(r.sheet_music_url) + '" target="_blank" rel="noopener">Music</a>' : '') +
-            rail(r);
-          if (T && !ro) h += key === 'retired'
-            ? '<button class="bk-btn" data-act="restore" data-id="' + r.id + '">Restore</button>'
-            : '<button class="bk-btn" data-act="retire" data-id="' + r.id + '">Retire</button>';
-          h += '</div>';
-        });
-        h += '</details>';
+        if (key === 'archived' || !groups[key]) return;
+        h += '<details class="bk-grp" open><summary>' + label + ' <span class="n">' + groups[key].length + ' · ' + hint + '</span></summary>' +
+          byLast(groups[key]).map(row).join('') + '</details>';
       });
-      if (T && !ro) h += '<form class="bk-add" data-act="add"><input type="text" name="t" placeholder="Title" aria-label="Title" required><input type="text" name="c" placeholder="Composer or show" aria-label="Composer or show"><button class="bk-btn" type="submit">Add to book</button></form>';
+      if (T && !ro) h += '<form class="bk-add" data-act="add"><input type="text" name="t" placeholder="Title" aria-label="Title" required><input type="text" name="c" placeholder="Composer or show" aria-label="Composer or show"><button class="bk-btn" type="submit">Add to current book</button></form>';
+      if (archive.length) h += '<details class="bk-arch"' + (S.archOpen ? ' open' : '') + '><summary>Repertoire archive <span class="n">· ' + count(archive.length) + '</span></summary>' +
+        archive.map(row).join('') + '</details>';
       return h;
     }
 
@@ -385,8 +396,9 @@
     }
 
     async function act(fn, msg) {
-      const { error } = await fn();
-      if (error) { o.toast && o.toast('Error: ' + error.message); return; }
+      const { data, error } = await fn();
+      // A change the database refuses comes back with no rows and no error.
+      if (error || (Array.isArray(data) && !data.length)) { o.toast && o.toast(error ? 'Error: ' + error.message : 'That change was not saved.'); return; }
       if (msg && o.toast) o.toast(msg);
       await refresh();
       // The listening list shows its jury check only while the student is jurying.
@@ -400,14 +412,20 @@
       const b = e.target.closest('[data-act]');
       if (!b || b.tagName === 'SELECT' || b.tagName === 'FORM') return;
       const a = b.dataset.act;
+      if (ro) return;
       if (a === 'phase') {
-        if (ro) return;
-        act(() => o.sb.from('repertoire').update({ learning_phase: PHASES[+b.dataset.i][0] }).eq('id', b.dataset.id), 'Saved: ' + PHASES[+b.dataset.i][1]);
+        act(() => o.sb.from('repertoire').update({ learning_phase: PHASES[+b.dataset.i][0] }).eq('id', b.dataset.id).select('id'), 'Saved: ' + PHASES[+b.dataset.i][1]);
       }
-      if (!T || ro) return;
-      if (a === 'retire') act(() => o.sb.from('repertoire').update({ status: 'shelved' }).eq('id', b.dataset.id), 'Retired');
-      else if (a === 'restore') act(() => o.sb.from('repertoire').update({ status: 'in_progress' }).eq('id', b.dataset.id), 'Back in the book');
-      else if (a === 'slot-clear') act(() => o.sb.from('jury_selections').update({ status: 'dropped' }).eq('id', b.dataset.id), 'Slot cleared');
+      if (a === 'archive' || a === 'unarchive') {
+        const r = S.book.find(x => x.id === b.dataset.id), to = a === 'archive';
+        const ahead = to ? comingUp(r) : [];
+        if (ahead.length && !confirm('"' + r.title + '" is on: ' + ahead.join(', ') + '. Archive it anyway? It stays on the program.')) return;
+        // A student goes through a server function that can change nothing else.
+        act(() => T ? o.sb.from('repertoire').update({ status: to ? 'shelved' : 'in_progress' }).eq('id', r.id).select('id')
+          : o.sb.rpc('archive_piece', { p_piece: r.id, p_archived: to }), to ? 'Moved to the archive' : 'Back in the current book');
+      }
+      if (!T) return;
+      if (a === 'slot-clear') act(() => o.sb.from('jury_selections').update({ status: 'dropped' }).eq('id', b.dataset.id), 'Slot cleared');
       else if (a === 'prog-drop') {
         const ev = S.perfs.find(x => x.id === b.dataset.id);
         saveProgram(ev, program(ev).filter((t, i) => i !== +b.dataset.i), 'Taken off ' + ev.title);
@@ -428,7 +446,11 @@
 
     const saveProgram = (ev, list, msg) => act(() => o.sb.from('performance_events').update({ repertoire: list }).eq('id', ev.id), msg);
 
-    on('toggle', e => { if (e.target.classList && e.target.classList.contains('bk-new')) S.newPerf = e.target.open; }, true);
+    on('toggle', e => {
+      const c = e.target.classList; if (!c) return;
+      if (c.contains('bk-new')) S.newPerf = e.target.open;
+      if (c.contains('bk-arch')) S.archOpen = e.target.open;
+    }, true);
 
     on('change', async e => {
       const s = e.target;
@@ -476,7 +498,7 @@
       e.preventDefault();
       const t = f.t.value.trim(); if (!t) return;
       act(() => o.sb.from('repertoire').insert({ student_id: o.studentId, title: t, composer: f.c.value.trim() || null,
-        status: 'in_progress', proposed_by: 'teacher' }), 'Added to the book');
+        status: 'in_progress', proposed_by: 'teacher' }), 'Added to the current book');
     });
 
     refresh();

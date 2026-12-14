@@ -129,9 +129,16 @@
     return api;
   }
 
-  // The one server function the student page calls. Same rule as the real one:
-  // a student identifies a song only while the teacher has not.
+  // The server functions the student page calls. Same rules as the real ones:
+  // a student archives their own pieces, and identifies a song only while the
+  // teacher has not.
   const rpc = async (name, p) => {
+    if (name === 'archive_piece') {
+      const r = db.repertoire.find(x => x.id === p.p_piece);
+      if (!r) return { data: null, error: { message: 'That piece is not in your book' } };
+      r.status = p.p_archived ? 'shelved' : 'in_progress';
+      return { data: null, error: null };
+    }
     const i = name === 'set_song_approach' && db.listening_items.find(x => x.id === p.p_item);
     if (!i || (i.approach && i.approach_by !== 'student')) return { data: null, error: { message: 'Prof. G has set this one' } };
     i.approach = p.p_approach; i.approach_by = p.p_approach ? 'student' : null;

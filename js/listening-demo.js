@@ -128,11 +128,5 @@
     return api;
   }
 
-  // The one server function the student page calls.
-  const rpc = async (name, p) => {
-    if (name !== 'set_song_approach') return { data: null, error: { message: 'Not in the demo' } };
-    db.listening_items.find(i => i.id === p.p_item).approach = p.p_approach;
-    return { data: null, error: null };
-  };
-  window.ListeningDemo = { sb: { from: Q, rpc }, studentId: STUDENT, db };
+  window.ListeningDemo = { sb: { from: Q }, studentId: STUDENT, db };
 })();

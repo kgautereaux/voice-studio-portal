@@ -711,9 +711,7 @@
       </div>
       <div class="panel" style="border-top: 3px solid var(--line);">
         <h2>Juries</h2>
-        <div class="hist-row"><span class="d">Dec 5</span><span>Fall jury · scheduled</span></div>
-        <div class="hist-row"><span class="d">May 8</span><span>Spring jury · Passed</span></div>
-        <p class="meta" style="margin-top: 0.6rem;">May 8 notes: Bright, present belt. Pace the breath earlier in ballads. Strong text ownership.</p>
+        <div id="jury-content"><p class="meta">No jury records yet.</p></div>
       </div>
     </div>
 
@@ -1094,6 +1092,11 @@
   Book.mount(document.getElementById('book-mount'), {
     sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'student',
     programKey: 'MM_Vocal_Pedagogy', toast: showToast,
+  });
+
+  // Jury comments, in the Juries panel on Analytics
+  Book.juryComments(ListeningDemo.sb, ListeningDemo.studentId).then(notes => {
+    document.getElementById('jury-content').innerHTML = Book.juryCommentsHtml(notes);
   });
 
   // Listening list (in-memory only, fictional data)

@@ -745,6 +745,7 @@
       '<div style="margin-bottom: 0.8rem;">' + bigStrips(d) + '</div>' +
       '<div style="margin-bottom: 0.8rem;">' + bigScatter(d) + '</div>' +
       '<p class="meta" style="margin: 0 0 0.3rem;">Singing-VoSES, monthly means (1 to 6)</p>' + vosesBlock(d) +
+      '<div><div class="jury-hist"></div></div>' +
 
       '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Semester goals</h3>' +
       '<div class="goals-edit"><textarea rows="3" data-goals="' + key + '">' + d.goals.replace(/\\n/g, '\n') + '</textarea>' +
@@ -780,7 +781,8 @@
       if (!bm || bm.dataset.mounted) return;
       bm.dataset.mounted = '1';
       Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
-        programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast, onSummary: jury => table.update(id, { jury }) });
+        programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast,
+        historyEl: body.querySelector('.jury-hist'), onSummary: jury => table.update(id, { jury }) });
     },
   });
 

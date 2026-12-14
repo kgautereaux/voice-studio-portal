@@ -15,8 +15,10 @@
 // Students who are not jurying see no jury prompts. Recitals and other
 // performances (performance_events) sit beside the jury, or in place of it,
 // each with its own program chosen from the book.
-// A student always sees their own jury comments, one dropdown per semester,
-// newest first. Number grades are not kept in the portal.
+// Jury comments belong to Analytics, not to the book: the student page draws
+// them in its Juries panel (juryComments + juryCommentsHtml), and the Students
+// page passes historyEl, a slot in its Analytics section. A student always sees
+// their own, one dropdown per semester, newest first. No number grades.
 (function () {
   'use strict';
 
@@ -140,14 +142,28 @@
   }
   const byTerm = (a, b) => termKey(b.semester) - termKey(a.semester);
   // A student's jury comments for the record download and the Juries panel:
-  // [{ semester, date, comments: [{ juror, comment }] }]
+  // [{ semester, date, sung: [title], comments: [{ juror, comment }] }]
   async function juryComments(sb, studentId) {
     const { data: plans } = await sb.from('jury_plans').select(STUDENT_PLAN).eq('student_id', studentId);
     const open = plans || [];
     if (!open.length) return [];
-    const { data: cm } = await sb.from('jury_comments').select('*').in('jury_plan_id', open.map(p => p.id)).order('sort_order');
-    return open.map(p => ({ semester: p.semester, date: p.jury_date, comments: (cm || []).filter(c => c.jury_plan_id === p.id) }))
+    const [{ data: cm }, { data: ev }, { data: rep }] = await Promise.all([
+      sb.from('jury_comments').select('*').in('jury_plan_id', open.map(p => p.id)).order('sort_order'),
+      sb.from('repertoire_events').select('*').eq('student_id', studentId).eq('kind', 'jury'),
+      sb.from('repertoire').select('id, title').eq('student_id', studentId),
+    ]);
+    return open.map(p => ({ semester: p.semester, date: p.jury_date, sung: sungFor(p, ev || [], rep || []), comments: (cm || []).filter(c => c.jury_plan_id === p.id) }))
       .filter(p => p.comments.length).sort(byTerm);
+  }
+  const sungFor = (p, events, book) => events.filter(e => e.kind === 'jury' && e.jury_plan_id === p.id)
+    .map(e => (book.find(r => r.id === e.repertoire_id) || {}).title).filter(Boolean);
+  const commentsHtml = cm => cm.map(c => '<div class="bk-cm"><b>' + esc(c.juror) + '</b>' + esc(c.comment) + '</div>').join('');
+  // The student's Juries panel: one dropdown per semester.
+  function juryCommentsHtml(notes) {
+    css();
+    return !notes.length ? '' : '<div class="bk">' + notes.map(p =>
+      '<details class="bk-hist"><summary><strong>' + esc(p.semester) + '</strong> · ' + p.comments.length + (p.comments.length === 1 ? ' juror' : ' jurors') +
+        (p.sung.length ? ' · ' + esc(p.sung.join(', ')) : '') + '</summary>' + commentsHtml(p.comments) + '</details>').join('') + '</div>';
   }
 
   function mount(el, o) {
@@ -173,7 +189,7 @@
       S.sels = []; S.comments = [];
       if (pids.length) {
         S.sels = (await o.sb.from('jury_selections').select('*').in('jury_plan_id', pids)).data || [];
-        S.comments = (await o.sb.from('jury_comments').select('*').in('jury_plan_id', pids).order('sort_order')).data || [];
+        if (T) S.comments = (await o.sb.from('jury_comments').select('*').in('jury_plan_id', pids).order('sort_order')).data || [];
       }
       S.focus = focusTerm(S.terms);
     }
@@ -318,29 +334,14 @@
       return h;
     }
 
-    const sungFor = p => S.events.filter(e => e.kind === 'jury' && e.jury_plan_id === p.id)
-      .map(e => (S.book.find(r => r.id === e.repertoire_id) || {}).title).filter(Boolean);
-    const commentsHtml = cm => cm.map(c => '<div class="bk-cm"><b>' + esc(c.juror) + '</b>' + esc(c.comment) + '</div>').join('');
-
-    // The student's side: comments only.
-    function commentsSection() {
-      const list = S.plans.filter(p => S.comments.some(c => c.jury_plan_id === p.id)).sort(byTerm);
-      if (!list.length) return '';
-      return '<h4>Jury comments</h4>' + list.map(p => {
-        const cm = S.comments.filter(c => c.jury_plan_id === p.id), sung = sungFor(p);
-        return '<details class="bk-hist"><summary><strong>' + esc(p.semester) + '</strong> · ' + cm.length + (cm.length === 1 ? ' juror' : ' jurors') +
-          (sung.length ? ' · ' + esc(sung.join(', ')) : '') + '</summary>' + commentsHtml(cm) + '</details>';
-      }).join('');
-    }
-
+    // The teacher's side: every past jury, drawn into the Analytics section.
     function historyHtml() {
-      if (!T) return '';
       const past = S.plans.filter(p => !(S.focus && p.semester === S.focus.semester && !p.outcome) && (p.outcome || S.comments.some(c => c.jury_plan_id === p.id)))
         .sort(byTerm);
       if (!past.length) return '';
       let h = '<h4>Jury history</h4>';
       past.forEach(p => {
-        const sung = sungFor(p);
+        const sung = sungFor(p, S.events, S.book);
         const cm = S.comments.filter(c => c.jury_plan_id === p.id);
         const label = p.outcome === 'juried' ? 'Juried' : p.outcome === 'incomplete' ? 'Incomplete' + (p.makeup_date ? ', make-up ' + fmt(p.makeup_date) : '') : p.outcome === 'withdrawn' ? 'Withdrawn' : 'No result yet';
         h += '<details class="bk-hist"><summary><strong>' + esc(p.semester) + '</strong> · ' + esc(label) +
@@ -352,7 +353,13 @@
     }
 
     function render() {
-      el.innerHTML = juryHtml() + perfHtml() + (T ? '' : commentsSection()) + bookHtml() + historyHtml();
+      el.innerHTML = juryHtml() + perfHtml() + bookHtml();
+      if (T && o.historyEl) {
+        const h = historyHtml();
+        o.historyEl.classList.add('bk');
+        o.historyEl.innerHTML = h;
+        if (h && o.historyEl.parentElement.hidden) o.historyEl.parentElement.hidden = false;
+      }
     }
 
     async function refresh() {
@@ -457,5 +464,5 @@
     return { refresh };
   }
 
-  window.Book = { mount, PHASES, focusTerm, juryStatus, juryComments };
+  window.Book = { mount, PHASES, focusTerm, juryStatus, juryComments, juryCommentsHtml };
 })();

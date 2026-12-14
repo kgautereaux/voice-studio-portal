@@ -1240,15 +1240,18 @@ async function renderStudentsHub() {
             '<div class="book-mount" data-student-id="' + s.id + '" data-pk="' + (programKeyFor(s) || '') + '" data-first="' + escapeHtml((s.name || '').split(' ')[0]) + '"><p class="meta">Loading...</p></div>';
 
         // Analytics
-        let anHtml = '';
+        // Jury history is drawn into this section by the book; with no logs and
+        // no past juries the section stays hidden.
+        let anHtml = '<div' + (myDiary.length ? '' : ' hidden') + '><h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Analytics</h3>';
         if (myDiary.length) {
-            anHtml += '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Analytics</h3>' + hubStrips(mins, conds);
+            anHtml += hubStrips(mins, conds);
             const myCk = cks.filter(c => c.student_id === s.id).sort((a, b) => String(a.month) < String(b.month) ? -1 : 1);
             if (myCk.length) {
                 const last = myCk[myCk.length - 1];
                 anHtml += '<p style="font-size: 13px; margin: 0.5rem 0 0;"><strong>Singing-VoSES ' + escapeHtml(String(last.month).slice(0, 7)) + ':</strong> higher + transitions ' + last.mean_higher + ' · middle ' + last.mean_middle + ' · lower ' + last.mean_lower + ' (of 6)</p>';
             }
         }
+        anHtml += '<div class="jury-hist"></div></div>';
 
         // History (teacher layer)
         let histHtml = '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Lesson history</h3>';
@@ -1308,7 +1311,7 @@ async function renderStudentsHub() {
             if (!bm.dataset.mounted) {
                 bm.dataset.mounted = '1';
                 Book.mount(bm, { sb, studentId: id, role: 'teacher', programKey: bm.dataset.pk || null, firstName: bm.dataset.first, toast: showToast,
-                    onSummary: jury => table.update(id, { jury }) });
+                    historyEl: body.querySelector('.jury-hist'), onSummary: jury => table.update(id, { jury }) });
             }
             hub.onSummary = listen => table.update(id, { listen: listen.total ? listen : null });
         },

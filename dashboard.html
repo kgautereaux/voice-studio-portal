@@ -1199,16 +1199,15 @@ function renderGoalsJuries() {
       '<ul>' + items.map(g => '<li>' + escapeHtml(g.replace(/^[-*]\s*/, '')) + '</li>').join('') + '</ul>';
   }
   const jc = document.getElementById('jury-content');
-  const onRep = D.juryNotes.length
-    ? '<p class="meta">Your ' + escapeHtml(D.juryNotes.map(p => p.semester).join(' and ')) + ' jury comments are on the Repertoire page.</p>' : '';
-  if (onRep) jc.innerHTML = onRep;
+  const notes = Book.juryCommentsHtml(D.juryNotes);
+  if (notes) jc.innerHTML = notes;
   if (D.jury.length) {
     const byDate = {};
     D.jury.forEach(j => {
       const key = j.date + '|' + (j.event_type || '');
       (byDate[key] = byDate[key] || []).push(j);
     });
-    jc.innerHTML = onRep + Object.entries(byDate).map(([key, rows]) => {
+    jc.innerHTML = notes + Object.entries(byDate).map(([key, rows]) => {
       const [date, type] = key.split('|');
       const typeLabel = (type || 'jury').replace(/_/g, ' ');
       const outcome = rows[0].outcome ? ' · ' + escapeHtml(rows[0].outcome) : '';

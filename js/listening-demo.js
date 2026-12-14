@@ -73,6 +73,7 @@
     id: 'I' + (n + 1), list_id: 'L1', category: x[0], title: x[1], composer: x[2], work: x[3], language: x[4],
     era: x[5], tempo: x[6], why_listen: x[7], source: x[8], sort_order: (n + 1) * 10,
     approach: x[1] === 'Vanilla Ice Cream' ? 'lofted' : null,
+    approach_by: x[1] === 'Vanilla Ice Cream' ? 'teacher' : null,
     spotify_url: null, recording: null, jury_slot: null, jury_selection_id: null, repertoire_id: null,
   }));
   [['I1', 'student', true, 'yes', 'Love the warmth of this one.'], ['I1', 'teacher', false, 'yes', null],
@@ -128,5 +129,13 @@
     return api;
   }
 
-  window.ListeningDemo = { sb: { from: Q }, studentId: STUDENT, db };
+  // The one server function the student page calls. Same rule as the real one:
+  // a student identifies a song only while the teacher has not.
+  const rpc = async (name, p) => {
+    const i = name === 'set_song_approach' && db.listening_items.find(x => x.id === p.p_item);
+    if (!i || (i.approach && i.approach_by !== 'student')) return { data: null, error: { message: 'Prof. G has set this one' } };
+    i.approach = p.p_approach; i.approach_by = p.p_approach ? 'student' : null;
+    return { data: null, error: null };
+  };
+  window.ListeningDemo = { sb: { from: Q, rpc }, studentId: STUDENT, db };
 })();

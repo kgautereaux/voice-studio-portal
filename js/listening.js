@@ -25,11 +25,13 @@
   const BASIC_LANGS = ['English', 'French', 'German', 'Italian'];
   const VOTES = [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']];
   // Mid-century musical theater is lofted or belted. That is the performance
-  // practice of the piece, not a preference: the teacher sets it and the student
-  // sees it. Hidden until listening_items has the approach column.
+  // practice of the piece, not a preference. When nobody has identified it, the
+  // student can; once the teacher sets it, the student only sees it. Hidden
+  // until listening_items has the approach column.
   const MID = 'Mid-century musical theater';
   const APPROACHES = [['lofted', 'Lofted'], ['belted', 'Belted']];
   const hasApproach = i => i.approach !== undefined && i.category === MID;
+  const approachLocked = i => !!i.approach && i.approach_by !== 'student'; // for the student
   const approachLabel = i => (APPROACHES.find(a => a[0] === i.approach) || [])[1] || '';
 
   function programKeyFor(degree) {
@@ -256,7 +258,7 @@
       const by = byName(item), byMe = by === 'You';
       let tags = '';
       if (T && item.source === 'student' && !mineR.vote) tags += '<span class="lst-tag new">New</span>';
-      if (hasApproach(item) && (item.approach || T)) tags += '<span class="lst-tag">' + (approachLabel(item) || 'Lofted or belted?') + '</span>';
+      if (hasApproach(item)) tags += '<span class="lst-tag">' + (approachLabel(item) || 'Lofted or belted?') + '</span>';
       if (item.jury_slot) tags += '<span class="lst-tag jury">Jury</span>';
       if (item.repertoire_id) tags += '<span class="lst-tag jury">In repertoire</span>';
       if (r(item, other).note) tags += '<span class="lst-tag">Note</span>';
@@ -285,9 +287,9 @@
       let h = '';
       if (facts) h += '<div class="lst-sub">' + facts + '</div>';
       if (item.why_listen) h += '<p class="lst-why">' + esc(item.why_listen) + '</p>';
-      if (hasApproach(item) && !T && item.approach) h += '<div class="lst-sub">Performance practice: ' + approachLabel(item).toLowerCase() + '</div>';
-      if (hasApproach(item) && T) h += '<div class="lst-marks"><span class="lst-side" role="group" aria-label="Performance practice of ' + esc(item.title) + '"><span class="lst-sub">Performance practice</span>' +
-        APPROACHES.map(([v, l]) => '<button type="button" class="vote ap' + (item.approach === v ? ' on' : '') + '" aria-pressed="' + (item.approach === v) + '" data-act="approach" data-id="' + item.id + '" data-v="' + v + '"' + (o.readOnly ? ' disabled' : '') + '>' + l + '</button>').join('') + '</span></div>';
+      if (hasApproach(item) && !T && approachLocked(item)) h += '<div class="lst-sub">Performance practice: ' + approachLabel(item).toLowerCase() + '</div>';
+      if (hasApproach(item) && (T || !approachLocked(item))) h += '<div class="lst-marks"><span class="lst-side" role="group" aria-label="Performance practice of ' + esc(item.title) + '"><span class="lst-sub">Performance practice</span>' +
+        APPROACHES.map(([v, l]) => '<button type="button" class="vote ap' + (item.approach === v ? ' on' : '') + '" aria-pressed="' + (item.approach === v) + '" data-act="approach" data-id="' + item.id + '" data-v="' + v + '"' + (o.readOnly ? ' disabled' : '') + '>' + l + '</button>').join('') + (T && item.approach_by === 'student' ? '<span class="lst-sub ap-by">' + esc(theirName) + ' chose this</span>' : '') + '</span></div>';
       if (item.jury_slot) h += '<div class="lst-sub">For jury: ' + esc(item.jury_slot) + '</div>';
       if (S.open && !T) h += '<div class="lst-marks"><label class="lst-side"><input type="checkbox" data-act="sung" data-id="' + item.id + '"' +
         (mineR.sung_before ? ' checked' : '') + (o.readOnly ? ' disabled' : '') + '> I\'ve sung it before</label></div>';
@@ -616,11 +618,19 @@
       if (act === 'vote') {
         const cur = r(item, me).vote;
         if (await saveResp(item.id, { vote: cur === b.dataset.v ? null : b.dataset.v })) updateRow(item.id);
-      } else if (act === 'approach' && T) {
-        const v = item.approach === b.dataset.v ? null : b.dataset.v;
-        const { error } = await o.sb.from('listening_items').update({ approach: v }).eq('id', item.id);
+      } else if (act === 'approach' && (T || !approachLocked(item))) {
+        // Clicking the student's choice confirms it; clicking your own clears it.
+        const confirms = T && item.approach_by === 'student';
+        const v = item.approach === b.dataset.v && !confirms ? null : b.dataset.v;
+        const set = { approach: v };
+        if (item.approach_by !== undefined) set.approach_by = v ? 'teacher' : null;
+        const { error } = T
+          ? await o.sb.from('listening_items').update(set).eq('id', item.id)
+          : await o.sb.rpc('set_song_approach', { p_item: item.id, p_approach: v });
         if (error) { o.toast('Error: ' + error.message); return; }
         item.approach = v;
+        const by = b.parentElement.querySelector('.ap-by'); if (by) by.remove();
+        item.approach_by = v ? (T ? 'teacher' : 'student') : null;
         b.parentElement.querySelectorAll('.ap').forEach(x => { x.classList.toggle('on', x.dataset.v === v); x.setAttribute('aria-pressed', x.dataset.v === v); });
         updateRow(item.id);
       } else if (act === 'del') {

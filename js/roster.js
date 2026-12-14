@@ -2,11 +2,12 @@
 // teacher demo. One line per student, sortable and filterable; click a line to
 // open that student's detail.
 //
-//   Roster.mount(el, rows, { note, onOpen(id, bodyEl) })  ->  { update(id, patch) }
+//   Roster.mount(el, rows, { note, onOpen(id, bodyEl), onView(id), onReply(id) })
+//     ->  { update(id, patch) }
+// onView and onReply add the two buttons at the end of every line.
 //
 // A row: { id, name, lastDate, needsReview, reflection: 'done'|'due'|null,
-//          jury (from Book.juryStatus), listen (from Listening.summarize),
-//          minutes, logs, cond, flags: n, body: html }
+//          jury (from Book.juryStatus), minutes, logs, cond, flags: n, body: html }
 // Leave lastDate or logs undefined when they could not be loaded (shown blank).
 // Rows are built once and moved or hidden after that, so an open student keeps
 // half-typed goals and loaded lists through sorting and filtering.
@@ -28,7 +29,7 @@
   .ros .ros-show { display: none; }
   .ros .ros-sort select { width: auto; font: inherit; font-size: 12.5px; padding: 0.25rem 0.4rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); }
   .ros .ros-table { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-  .ros .ros-heads, .ros .ros-line { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem 5.4rem 8.6rem 5.4rem 4.6rem 5.2rem 5rem; gap: 0 0.7rem; align-items: center; padding: 0.35rem 0.9rem; }
+  .ros .ros-heads, .ros .ros-line { display: grid; grid-template-columns: minmax(0, 1fr) 5.4rem 5.4rem 8.6rem 5.2rem 5rem 10rem; gap: 0 0.7rem; align-items: center; padding: 0.35rem 0.9rem; }
   .ros .ros-h { border: 0; background: none; font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); text-align: left; padding: 0.3rem 0; cursor: pointer; white-space: nowrap; }
   .ros .ros-h:hover, .ros .ros-h.on { color: var(--ink); }
   .ros .ros-row { border-top: 1px solid var(--line); }
@@ -49,6 +50,9 @@
   .ros .ros-c small { display: block; font-size: 11.5px; color: var(--muted); }
   .ros .ros-cut { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ros .ros-c.c-jury { min-width: 0; }
+  .ros .ros-act { display: flex; gap: 0.35rem; justify-content: flex-end; }
+  .ros .ros-a { border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); font: inherit; font-size: 12px; padding: 0.2rem 0.5rem; cursor: pointer; white-space: nowrap; }
+  .ros .ros-a:hover { border-color: var(--ink); }
   .ros .ros-l { display: none; }
   .ros .ros-body { border-top: 1px solid var(--line); padding: 1rem; }
   .ros .ros-none { padding: 0.9rem; color: var(--muted); margin: 0; border-top: 1px solid var(--line); }
@@ -60,8 +64,10 @@
     .ros .ros-heads + .ros-row { border-top: 0; }
     .ros .ros-line { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.1fr) minmax(0, 0.85fr); gap: 0.05rem 0.5rem; align-items: start; padding: 0.5rem 0.8rem 0.6rem; }
     .ros .ros-name { grid-column: 1 / -1; font-size: 15px; justify-self: start; }
-    .ros .c-last, .ros .c-heard, .ros .c-min { grid-column: 1; }
-    .ros .c-refl, .ros .c-mark, .ros .c-cond { grid-column: 2; }
+    .ros .c-last, .ros .c-min { grid-column: 1; }
+    .ros .c-refl, .ros .c-cond { grid-column: 2; }
+    .ros .ros-act { grid-column: 1 / -1; order: 2; justify-content: flex-start; margin-top: 0.4rem; }
+    .ros .ros-a { min-height: 36px; padding: 0.2rem 0.8rem; font-size: 13px; }
     .ros .c-jury { grid-column: 3; }
     .ros .c-jury.perf { grid-column: 1 / -1; order: 1; }
     .ros .c-jury.perf .ros-cut, .ros .c-jury.perf small { display: inline; white-space: normal; font-size: inherit; }
@@ -89,18 +95,13 @@
     ['jury', 'Open jury slots', openJury],
     ['nojury', 'Jury not set', r => !!r.jury && r.jury.state === 'unset'],
     ['noperf', 'No performance set', r => !!r.jury && r.jury.state === 'exempt' && !r.jury.makeup && !next(r.jury)],
-    ['heard', 'Still listening', r => !!r.listen && r.listen.open && r.listen.heard < r.listen.total],
-    ['mark', 'For you to mark', r => !!r.listen && r.listen.unmarked > 0],
   ];
-  const pct = l => (l && l.open && l.total ? l.heard / l.total : null);
   // [key, heading, sort value (null sorts last either way), first direction, menu label]
   const COLS = [
     ['name', 'Student', r => r.name.toLowerCase(), 1, 'Name'],
     ['last', 'Last lesson', r => r.lastDate || null, 1, 'Longest since a lesson'],
     ['refl', 'Reflection', r => (r.reflection ? (r.reflection === 'due' ? 0 : 1) : null), 1, 'Reflection due'],
     ['jury', 'Preparing for', r => (r.jury && r.jury.state === 'jurying' && r.jury.total ? r.jury.filled / r.jury.total : null), 1, 'Most open jury slots'],
-    ['heard', 'Heard', r => pct(r.listen), 1, 'Least listened'],
-    ['mark', 'To mark', r => (r.listen ? r.listen.unmarked : null), -1, 'Most pieces to mark'],
     ['min', 'This week', r => (r.logs ? r.minutes : null), -1, 'Most minutes this week'],
     ['cond', 'Condition', r => (r.cond == null ? null : r.cond), 1, 'Lowest voice condition'],
   ];
@@ -115,8 +116,8 @@
   const pieces = n => (n ? n + (n === 1 ? ' piece' : ' pieces') : 'no pieces yet');
   const perfLine = p => p.title + ', ' + fmt(p.date) + ': ' + pieces(p.pieces);
 
-  function lineHtml(r) {
-    const open = !!S.open[r.id], j = r.jury, l = r.listen;
+  function lineHtml(r, o) {
+    const open = !!S.open[r.id], j = r.jury;
     let h = '<button type="button" class="ros-name" aria-expanded="' + open + '"><span class="ros-n">' + esc(r.name) + '</span>' +
       (r.flags ? '<span class="ros-tag flag">' + r.flags + (r.flags === 1 ? ' flag' : ' flags') + '</span>' : '') +
       (r.needsReview ? '<span class="ros-tag todo">Log to review</span>' : '') + '</button>';
@@ -129,10 +130,11 @@
     else if (next(j)) h += cell('jury', 'Next', '<span class="ros-cut">' + esc(next(j).title) + '</span><small> ' + esc(fmt(next(j).date)) + ', ' + pieces(next(j).pieces) + '</small>' + mk, 'perf', j.perfs.map(perfLine).join('\n'));
     else if (j.state === 'exempt') h += cell('jury', '', mk ? 'No jury' + mk : 'Nothing set', 'q', 'Not jurying, and no recital or performance added');
     else h += cell('jury', '', 'Jury not set' + mk, 'q');
-    h += l && l.open && l.total ? cell('heard', 'Heard', l.heard + ' of ' + l.total, l.heard >= l.total ? 'q' : '') : cell('heard', 'Heard', NONE, 'q none');
-    h += l && l.total ? cell('mark', 'To mark', String(l.unmarked), l.unmarked ? '' : 'q' ) : cell('mark', 'To mark', NONE, 'q none');
     h += r.logs ? cell('min', 'Week', r.minutes + ' min', '', r.logs + (r.logs === 1 ? ' log' : ' logs')) : r.logs === undefined ? cell('min', 'Week', NONE, 'q none') : cell('min', 'Week', 'No logs', 'q');
     h += r.cond != null ? cell('cond', 'Condition', r.cond.toFixed(1) + '<span class="ros-of"> of 5</span>', r.cond <= 2.5 ? 'low' : '') : cell('cond', 'Condition', NONE, 'q none');
+    h += '<span class="ros-act">' +
+      (o.onView ? '<button type="button" class="ros-a" data-a="onView" aria-label="View as ' + esc(r.name) + '">View as student</button>' : '') +
+      (o.onReply ? '<button type="button" class="ros-a" data-a="onReply" aria-label="Reply to ' + esc(r.name) + ' in the inbox">Reply</button>' : '') + '</span>';
     return h;
   }
 
@@ -147,7 +149,7 @@
       '<label class="ros-sort">Sort <select data-s="sort"><option value="flag">Flagged first</option>' +
       COLS.map(c => '<option value="' + c[0] + '">' + c[4] + '</option>').join('') + '<option value="custom" hidden>Reversed</option></select></label></div>' +
       '<div class="ros-table"><div class="ros-heads">' + COLS.map(c =>
-        '<button type="button" class="ros-h" data-k="' + c[0] + '">' + c[1] + '</button>').join('') + '</div><p class="ros-none" hidden>No students match.</p></div>' +
+        '<button type="button" class="ros-h" data-k="' + c[0] + '">' + c[1] + '</button>').join('') + '<span></span></div><p class="ros-none" hidden>No students match.</p></div>' +
       (o.note ? '<p class="ros-note">' + esc(o.note) + '</p>' : '');
     const bar = el.querySelector('.ros-filter'), table = el.querySelector('.ros-table'), sel = el.querySelector('[data-s=sort]'), show = el.querySelector('[data-s=filter]'), none = el.querySelector('.ros-none');
     const nodes = {};
@@ -164,7 +166,7 @@
     function draw(r) {
       const n = nodes[r.id], line = n.firstElementChild, had = line.contains(document.activeElement);
       n.classList.toggle('flagged', r.flags > 0);
-      line.innerHTML = lineHtml(r);
+      line.innerHTML = lineHtml(r, o);
       if (had) line.querySelector('.ros-name').focus({ preventScroll: true });
     }
     function drawBar() {
@@ -209,6 +211,8 @@
         const c = COLS.find(x => x[0] === h.dataset.k);
         S.dir = S.sort === c[0] ? -S.dir : c[3]; S.sort = c[0];
         arrange();
+      } else if (e.target.closest('.ros-a')) {
+        o[e.target.closest('.ros-a').dataset.a](line.parentNode.dataset.id);
       } else if (line) {
         const g = window.getSelection();
         if (e.detail && String(g) && line.contains(g.anchorNode)) return;  // selecting text, not opening

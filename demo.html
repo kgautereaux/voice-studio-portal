@@ -654,7 +654,7 @@
     <h1>Repertoire</h1>
 
     <div class="loop">
-      <!-- Repertoire book + jury layer (runs js/book.js on fictional in-memory data) -->
+      <!-- Repertoire book (runs js/book.js on fictional in-memory data) -->
       <div class="panel" style="border-top: 3px solid var(--line); grid-column: 1 / -1;">
         <h2>Your repertoire</h2>
         <p class="meta">Tap a segment on a piece's rail to update its learning phase.</p>
@@ -665,6 +665,11 @@
       <div class="panel student" style="grid-column: 1 / -1;">
         <p class="eyebrow student">Your voice in the rep list</p>
         <div id="listening-mount"></div>
+      </div>
+      <div class="panel" id="perf-panel" style="border-top: 3px solid var(--line); grid-column: 1 / -1;" hidden>
+        <h2>Performances</h2>
+        <p class="meta">Juries, recitals, and performances coming up, and what you are singing on each.</p>
+        <div id="perf-mount"></div>
       </div>
     </div>
   </section>
@@ -1091,7 +1096,8 @@
   // Repertoire book (in-memory only, fictional data)
   Book.mount(document.getElementById('book-mount'), {
     sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'student',
-    programKey: 'MM_Vocal_Pedagogy', toast: showToast,
+    programKey: 'MM_Vocal_Pedagogy', toast: showToast, perfEl: document.getElementById('perf-mount'),
+    onPerf: any => { document.getElementById('perf-panel').hidden = !any; },
   });
 
   // Jury comments, in the Juries panel on Analytics

@@ -205,6 +205,13 @@
     color: var(--ink); font: inherit; font-size: 14px; padding: 0.6rem 0.7rem; resize: vertical;
   }
 
+  /* One heading style for the sections inside an open student */
+  .hub-h { font-size: 15px; font-weight: 600; margin: 1.5rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  .ros-body > .hub-h:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .slot-h { font-size: 13px; font-weight: 600; margin: 0 0 0.2rem; }
+  .piece-row { font-size: 13.5px; margin: 0; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+  .piece-tag { font-size: 11px; padding: 0 0.4rem; border: 1px solid var(--line); border-radius: 999px; margin-left: 0.3rem; }
+
   /* Announcements */
   .ann { border-left: 3px solid var(--teacher-soft); padding: 0.2rem 0 0.2rem 0.85rem; margin-bottom: 0.9rem; }
   .ann .m-meta { font-size: 12px; color: var(--muted); }
@@ -724,7 +731,7 @@
 
   const roster = document.getElementById('roster');
   // The table itself (js/roster.js) is the same code the real Students page runs.
-  // Riley's jury and listening figures come from the demo repertoire book and list.
+  // Riley's jury figures come from the demo repertoire book.
   const rows = Object.entries(AN).map(([key, d]) => {
     const filled = d.slots.filter(x => x.piece).length;
     const ped = /^MM/.test(d.prog);
@@ -732,49 +739,55 @@
       (d.ask ? '<div class="ask"><b>They ask:</b> ' + d.ask + '</div>' : '') +
       d.flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + f + '</p>').join('') +
 
-      (/^MM/.test(d.prog)
-        ? '<h3 style="font-size: 13px; margin: 1.1rem 0 0.4rem;">Repertoire</h3><div class="book-mount" data-first="' + d.name.split(' ')[0] + '"></div>'
-        : '<h3 style="font-size: 13px; margin: 1.1rem 0 0.4rem;">Repertoire · ' + filled + ' of ' + d.slots.length + ' jury slots filled</h3>' +
-          '<p class="meta" style="margin: 0 0 0.5rem;">' + d.prog + '</p>' +
-          '<div class="slots">' + d.slots.map(slotHtml).join('') + '</div>' +
+      '<h3 class="hub-h">Fall 2026 goals</h3>' +
+      '<div class="goals-edit"><textarea rows="3" data-goals="' + key + '">' + d.goals.replace(/\\n/g, '\n') + '</textarea>' +
+      '<div style="margin-top: 0.4rem;"><button class="btn teacher-bg save-goals" data-goals-key="' + key + '">Save goals</button></div></div>' +
+
+      '<h3 class="hub-h">Repertoire</h3>' +
+      (ped ? '<div class="book-mount" data-first="' + d.name.split(' ')[0] + '"></div>'
+        : d.slots.filter(x => x.piece).map(x => '<p class="piece-row">' + x.piece + ' <span class="piece-tag">Fall 2026 jury</span></p>').join('') +
           (d.pool ? '<p class="pool">' + d.pool + '</p>' : '')) +
 
       (/^MM/.test(d.prog) ? '<details class="lst-hub" style="margin-top: 1.3rem;"><summary style="cursor: pointer; font-size: 13px; font-weight: 600;">Listening list</summary><div class="lst-mount" style="margin-top: 0.6rem;"></div></details>' : '') +
 
-      '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Analytics</h3>' +
-      '<div style="margin-bottom: 0.8rem;">' + bigStrips(d) + '</div>' +
-      '<div style="margin-bottom: 0.8rem;">' + bigScatter(d) + '</div>' +
-      '<p class="meta" style="margin: 0 0 0.3rem;">Singing-VoSES, monthly means (1 to 6)</p>' + vosesBlock(d) +
-      '<div><div class="jury-hist"></div></div>' +
+      '<h3 class="hub-h">Performances</h3>' +
+      (ped ? '<div class="perf-mount"></div>'
+        : '<p class="slot-h">Fall 2026 jury · ' + filled + ' of ' + d.slots.length + ' slots filled</p>' +
+          '<p class="meta" style="margin: 0 0 0.5rem;">' + d.prog + '</p>' +
+          '<div class="slots">' + d.slots.map(slotHtml).join('') + '</div>') +
 
-      '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Semester goals</h3>' +
-      '<div class="goals-edit"><textarea rows="3" data-goals="' + key + '">' + d.goals.replace(/\\n/g, '\n') + '</textarea>' +
-      '<div style="margin-top: 0.4rem;"><button class="btn teacher-bg save-goals" data-goals-key="' + key + '">Save goals</button></div></div>' +
-
-      '<h3 style="font-size: 13px; margin: 1.3rem 0 0.4rem;">Lesson history</h3>' +
+      '<h3 class="hub-h">Lesson logs</h3>' +
       d.hist.map(h => '<details style="margin-bottom: 0.4rem;"><summary style="cursor: pointer; font-size: 13.5px;"><strong>' +
         h.d + '</strong> · ' + h.sum + '</summary><div style="padding: 0.6rem 0 0 1rem; font-size: 13.5px;">' + h.body +
         '<p class="meta" style="margin: 0;">Full log · <button class="btn ghost" style="font-size: 12px; padding: 0.2rem 0.6rem;">Open review modal</button></p></div></details>').join('') +
 
-      '<div style="display: flex; gap: 0.5rem; margin-top: 1rem;">' +
-      '<button class="btn ghost">View portal</button>' +
-      '<button class="btn ghost" data-page="inbox">Reply in inbox</button>' +
-      '</div>';
+      '<h3 class="hub-h">Analytics</h3>' +
+      '<div style="margin-bottom: 0.8rem;">' + bigStrips(d) + '</div>' +
+      '<div style="margin-bottom: 0.8rem;">' + bigScatter(d) + '</div>' +
+      '<p class="meta" style="margin: 0 0 0.3rem;">Singing-VoSES, monthly means (1 to 6)</p>' + vosesBlock(d) +
+      '<div><div class="jury-hist"></div></div>';
     return { id: key, name: d.name, body, flags: d.flags.length, lastDate: d.last, needsReview: !!d.review, reflection: d.refl,
-      jury: ped ? demoJury() : { state: 'jurying', filled, total: d.slots.length }, listen: ped ? demoListening() : null,
+      jury: ped ? demoJury() : { state: 'jurying', filled, total: d.slots.length },
       logs: d.logs, minutes: d.weekMin, cond: d.weekCond };
   });
   function demoJury() {
     const db = ListeningDemo.db;
     return Book.juryStatus(Book.focusTerm(db.jury_terms), db.jury_plans, db.jury_selections, db.performance_events);
   }
-  function demoListening() {
-    const db = ListeningDemo.db, resp = {}, cur = Listening.currentList(db.listening_lists);
-    db.listening_responses.forEach(r => { (resp[r.item_id] = resp[r.item_id] || {})[r.role] = r; });
-    return Listening.summarize(cur.open, db.listening_items, resp);
-  }
   const table = Roster.mount(roster, rows, {
     note: 'This week is the last 7 days. Condition is their own rating, averaged over those days.',
+    onView: id => {
+      if (id === 'riley') window.open('demo.html', '_blank');
+      else showToast("The demo has one student portal to open: Riley's.");
+    },
+    onReply: id => {
+      document.querySelector('.tab[data-page="inbox"]').click();
+      const t = [...document.querySelectorAll('.thread')].find(x => x.querySelector('.t-who').textContent === AN[id].name);
+      if (!t) { showToast('Nothing from ' + AN[id].name.split(' ')[0] + ' in the last two weeks to reply to.'); return; }
+      if (!t.classList.contains('open')) t.querySelector('.thread-head').click();
+      t.scrollIntoView({ block: 'center' });
+      t.querySelector('.reply-row textarea').focus({ preventScroll: true });
+    },
     onOpen: (id, body) => {
       // Repertoire book (in-memory only, fictional data), mounted when first opened
       const bm = body.querySelector('.book-mount');
@@ -782,7 +795,7 @@
       bm.dataset.mounted = '1';
       Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
         programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast,
-        historyEl: body.querySelector('.jury-hist'), onSummary: jury => table.update(id, { jury }) });
+        perfEl: body.querySelector('.perf-mount'), historyEl: body.querySelector('.jury-hist'), onSummary: jury => table.update(id, { jury }) });
     },
   });
 
@@ -794,7 +807,6 @@
     Listening.mount(d.querySelector('.lst-mount'), {
       sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
       programKey: 'MM_Vocal_Pedagogy', firstName: 'Riley', toast: showToast,
-      onSummary: listen => table.update('riley', { listen }),
     });
   }, true);
 
@@ -838,10 +850,10 @@
   });
   function updateSlotCount(slot) {
     const body = slot.closest('.ros-body');
-    const h3 = body.querySelector('h3');
+    const head = body.querySelector('.slot-h');
     const total = body.querySelectorAll('.slot').length;
     const filled = total - body.querySelectorAll('.slot.empty').length;
-    h3.textContent = 'Repertoire · ' + filled + ' of ' + total + ' jury slots filled';
+    head.textContent = 'Fall 2026 jury · ' + filled + ' of ' + total + ' slots filled';
     table.update(slot.closest('.ros-row').dataset.id, { jury: { state: 'jurying', filled, total } });
   }
 

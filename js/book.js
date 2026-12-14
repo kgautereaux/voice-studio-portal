@@ -15,6 +15,8 @@
 // Students who are not jurying see no jury prompts. Recitals and other
 // performances (performance_events) sit beside the jury, or in place of it,
 // each with its own program chosen from the book.
+// Juries and performances are drawn in their own section (perfEl), apart from
+// the book. Each piece in the book is tagged with what it is being sung on.
 // Jury comments belong to Analytics, not to the book: the student page draws
 // them in its Juries panel (juryComments + juryCommentsHtml), and the Students
 // page passes historyEl, a slot in its Analytics section. A student always sees
@@ -171,7 +173,8 @@
     const T = o.role === 'teacher';
     const ro = !!o.readOnly;
     const S = {};
-    el.classList.add('bk');
+    const roots = [el, o.perfEl].filter(Boolean);
+    roots.forEach(r => r.classList.add('bk'));
 
     async function load() {
       const sid = o.studentId;
@@ -205,6 +208,16 @@
       else if (daysSince(last) > RECENT_DAYS) state = 'resting';
       else state = r.learning_phase === 'performance_ready' ? 'active' : 'learning';
       return { lessons, last, juries, state };
+    }
+
+    // Every jury and performance a piece is on, past juries first.
+    function sungOn(r, inf) {
+      const ahead = S.sels.filter(x => x.status === 'accepted' && sameTitle(x.title, r.title))
+        .map(x => S.plans.find(p => p.id === x.jury_plan_id))
+        .filter(p => p && (owesMakeup(p) || (!p.outcome && p.status !== 'exempt' && S.focus && p.semester === S.focus.semester)))
+        .map(p => p.semester + (p.outcome === 'incomplete' ? ' make-up jury' : ' jury'));
+      const perfs = S.perfs.filter(e => program(e).some(t => sameTitle(t, r.title))).map(e => e.title);
+      return [...new Set(inf.juries.map(s => s + ' jury').concat(ahead, perfs))];
     }
 
     function rail(r) {
@@ -318,8 +331,7 @@
           if (inf.lessons) meta.push(inf.lessons + (inf.lessons === 1 ? ' lesson' : ' lessons'));
           if (inf.last) meta.push('last ' + fmt(inf.last));
           h += '<div class="bk-pc"><span class="t">' + esc(r.title) + (r.composer ? ' <small>' + esc(r.composer) + '</small>' : '') +
-            inf.juries.map(s => '<span class="tag">' + esc(s) + ' jury</span>').join('') +
-            S.perfs.filter(e => program(e).some(t => sameTitle(t, r.title))).map(e => '<span class="tag">' + esc(e.title) + '</span>').join('') + '</span>' +
+            sungOn(r, inf).map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</span>' +
             '<span class="m">' + esc(meta.join(' · ')) + '</span>' +
             (/^https:\/\//.test(r.sheet_music_url || '') ? '<a class="bk-music" href="' + esc(r.sheet_music_url) + '" target="_blank" rel="noopener">Music</a>' : '') +
             rail(r);
@@ -353,7 +365,12 @@
     }
 
     function render() {
-      el.innerHTML = juryHtml() + perfHtml() + bookHtml();
+      const perf = juryHtml() + perfHtml();
+      el.innerHTML = (o.perfEl ? '' : perf) + bookHtml();
+      if (o.perfEl) {
+        o.perfEl.innerHTML = perf || '<p class="bk-sub">Nothing scheduled.</p>';
+        if (o.onPerf) o.onPerf(!!perf);
+      }
       if (T && o.historyEl) {
         const h = historyHtml();
         o.historyEl.classList.add('bk');
@@ -364,7 +381,7 @@
 
     async function refresh() {
       try { await load(); render(); if (o.onSummary) o.onSummary(S.partial ? null : juryStatus(S.focus, S.plans, S.sels, S.perfs)); }
-      catch (e) { el.innerHTML = '<p class="bk-sub">Could not load the repertoire book.</p>'; console.error(e); }
+      catch (e) { roots.forEach(r => { r.innerHTML = '<p class="bk-sub">Could not load ' + (r === el ? 'the repertoire book' : 'performances') + '.</p>'; }); console.error(e); }
     }
 
     async function act(fn, msg) {
@@ -377,7 +394,9 @@
       if (o.onChange) o.onChange();
     }
 
-    el.addEventListener('click', e => {
+    const on = (type, fn, capture) => roots.forEach(r => r.addEventListener(type, fn, capture));
+
+    on('click', e => {
       const b = e.target.closest('[data-act]');
       if (!b || b.tagName === 'SELECT' || b.tagName === 'FORM') return;
       const a = b.dataset.act;
@@ -409,9 +428,9 @@
 
     const saveProgram = (ev, list, msg) => act(() => o.sb.from('performance_events').update({ repertoire: list }).eq('id', ev.id), msg);
 
-    el.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('bk-new')) S.newPerf = e.target.open; }, true);
+    on('toggle', e => { if (e.target.classList && e.target.classList.contains('bk-new')) S.newPerf = e.target.open; }, true);
 
-    el.addEventListener('change', async e => {
+    on('change', async e => {
       const s = e.target;
       if (s.tagName !== 'SELECT' || !s.value || !T || ro) return;
       if (s.dataset.act === 'slot-fill') {
@@ -442,7 +461,7 @@
       }
     });
 
-    el.addEventListener('submit', e => {
+    on('submit', e => {
       const p = e.target.closest('form[data-act="perf-add"]');
       if (p) {
         e.preventDefault();

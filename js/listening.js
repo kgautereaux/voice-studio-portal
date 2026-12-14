@@ -158,19 +158,11 @@
     document.head.appendChild(s);
   }
 
-  // One student's list in four numbers, for the Students table. Counts the same
-  // list the page shows: the open semester list, or the ideas list without one.
+  // The list the page shows: the open semester list, or the ideas list without one.
   function currentList(lists) {
     const open = lists.find(l => l.semester && l.status === 'open') || null;
     const ideas = lists.find(l => !l.semester) || null;
     return { open, ideas, list: open || ideas };
-  }
-  // responses: { itemId: { student: row, teacher: row } }
-  function summarize(isOpen, items, responses) {
-    const has = (i, role, k) => !!((responses[i.id] || {})[role] || {})[k];
-    return { open: !!isOpen, total: items.length,
-      heard: items.filter(i => has(i, 'student', 'listened')).length,
-      unmarked: items.filter(i => !has(i, 'teacher', 'vote')).length };
   }
 
   function mount(el, opts) {
@@ -347,9 +339,7 @@
       cat.querySelector('.lst-catmeta').innerHTML = catMeta(shown);
       const p = el.querySelector('.lst-progress'); if (p) p.textContent = progressText();
       const j = el.querySelector('.lst-jury'); if (j) j.innerHTML = juryHtml();
-      tell();
     }
-    function tell() { if (o.onSummary) o.onSummary(summarize(S.open, S.items, S.resp)); }
 
     function catOf(i) {
       return i.category || (i.source === 'student' ? (T ? "Student's finds" : 'Your finds') : 'Other');
@@ -522,7 +512,7 @@
       el.innerHTML = h;
     }
 
-    async function refresh() { if (await load()) { render(); tell(); } }
+    async function refresh() { if (await load()) render(); }
 
     // One save at a time. A note saves when you click away from it, so a click on
     // Yes would otherwise save alongside it and put the old note back.
@@ -735,5 +725,5 @@
     return { refresh };
   }
 
-  window.Listening = { mount, programKeyFor, SLOTS, currentList, summarize };
+  window.Listening = { mount, programKeyFor, SLOTS };
 })();

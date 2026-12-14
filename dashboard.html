@@ -406,6 +406,11 @@
         <p class="eyebrow student">Your voice in the rep list</p>
         <div id="listening-mount"></div>
       </div>
+      <div class="panel neutral" id="perf-panel" style="grid-column: 1 / -1;" hidden>
+        <h2>Performances</h2>
+        <p class="meta">Juries, recitals, and performances coming up, and what you are singing on each.</p>
+        <div id="perf-mount"></div>
+      </div>
     </div>
   </section>
 
@@ -1047,7 +1052,8 @@ function renderRepertoire() {
   book = Book.mount(document.getElementById('book-mount'), {
     sb, studentId: dataStudentId(), role: 'student', readOnly: readOnly(),
     programKey: Listening.programKeyFor(D.student && D.student.degree_program),
-    toast: showToast,
+    toast: showToast, perfEl: document.getElementById('perf-mount'),
+    onPerf: any => { document.getElementById('perf-panel').hidden = !any; },
     onChange: async () => { await loadAll(); renderDashboard(); },
   });
 }

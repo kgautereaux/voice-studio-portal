@@ -24,6 +24,13 @@
   };
   const BASIC_LANGS = ['English', 'French', 'German', 'Italian'];
   const VOTES = [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']];
+  // Mid-century musical theater is sung lofted or belted. The student and the
+  // teacher share one choice per song, and either can set or change it. Hidden
+  // until listening_items has the approach column.
+  const MID = 'Mid-century musical theater';
+  const APPROACHES = [['lofted', 'Lofted'], ['belted', 'Belted']];
+  const hasApproach = i => i.approach !== undefined && i.category === MID;
+  const approachLabel = i => (APPROACHES.find(a => a[0] === i.approach) || [])[1] || '';
 
   function programKeyFor(degree) {
     const p = (degree || '').toLowerCase();
@@ -101,6 +108,7 @@
   .lst .vote.on.yes { background: var(--good, #4a7a52); border-color: transparent; color: var(--ground); }
   .lst .vote.on.maybe { background: var(--ground); border-color: var(--ink); color: var(--ink); }
   .lst .vote.on.no { background: var(--ink); border-color: transparent; color: var(--ground); }
+  .lst .vote.ap.on { background: var(--teacher-soft); border-color: var(--ink); color: var(--ink); font-weight: 600; }
   .lst .vote:disabled { cursor: default; }
   .lst .note-q { margin: 0.25rem 0 0; font-size: 13px; }
   .lst textarea, .lst input[type=text], .lst input[type=url], .lst select { font: inherit; font-size: 13px; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 4px; background: var(--ground); color: var(--ink); box-sizing: border-box; }
@@ -248,6 +256,7 @@
       const by = byName(item), byMe = by === 'You';
       let tags = '';
       if (T && item.source === 'student' && !mineR.vote) tags += '<span class="lst-tag new">New</span>';
+      if (hasApproach(item)) tags += '<span class="lst-tag">' + (approachLabel(item) || 'Lofted or belted?') + '</span>';
       if (item.jury_slot) tags += '<span class="lst-tag jury">Jury</span>';
       if (item.repertoire_id) tags += '<span class="lst-tag jury">In repertoire</span>';
       if (r(item, other).note) tags += '<span class="lst-tag">Note</span>';
@@ -276,6 +285,8 @@
       let h = '';
       if (facts) h += '<div class="lst-sub">' + facts + '</div>';
       if (item.why_listen) h += '<p class="lst-why">' + esc(item.why_listen) + '</p>';
+      if (hasApproach(item)) h += '<div class="lst-marks"><span class="lst-side" role="group" aria-label="Approach for ' + esc(item.title) + '"><span class="lst-sub">Approach</span>' +
+        APPROACHES.map(([v, l]) => '<button type="button" class="vote ap' + (item.approach === v ? ' on' : '') + '" aria-pressed="' + (item.approach === v) + '" data-act="approach" data-id="' + item.id + '" data-v="' + v + '"' + (o.readOnly ? ' disabled' : '') + '>' + l + '</button>').join('') + '</span></div>';
       if (item.jury_slot) h += '<div class="lst-sub">For jury: ' + esc(item.jury_slot) + '</div>';
       if (S.open && !T) h += '<div class="lst-marks"><label class="lst-side"><input type="checkbox" data-act="sung" data-id="' + item.id + '"' +
         (mineR.sung_before ? ' checked' : '') + (o.readOnly ? ' disabled' : '') + '> I\'ve sung it before</label></div>';
@@ -565,7 +576,7 @@
     async function moveToRep(item) {
       if (!confirm('Add "' + item.title + '" to the student\'s repertoire?')) return;
       const rec = { student_id: o.studentId, title: item.title, composer: item.composer || null,
-        category: item.category || null, status: 'assigned', assignment_type: 'short_term' };
+        category: [item.category, approachLabel(item).toLowerCase()].filter(Boolean).join(', ') || null, status: 'assigned', assignment_type: 'short_term' };
       if (item.jury_slot) Object.assign(rec, { jury_slot: item.jury_slot, jury_semester: S.open && S.open.semester, jury_status: 'proposed', proposed_by: 'teacher' });
       const { data, error } = await o.sb.from('repertoire').insert(rec).select().single();
       if (error) { o.toast('Error: ' + error.message); return; }
@@ -604,6 +615,15 @@
       if (act === 'vote') {
         const cur = r(item, me).vote;
         if (await saveResp(item.id, { vote: cur === b.dataset.v ? null : b.dataset.v })) updateRow(item.id);
+      } else if (act === 'approach') {
+        const v = item.approach === b.dataset.v ? null : b.dataset.v;
+        const { error } = T
+          ? await o.sb.from('listening_items').update({ approach: v }).eq('id', item.id)
+          : await o.sb.rpc('set_song_approach', { p_item: item.id, p_approach: v });
+        if (error) { o.toast('Error: ' + error.message); return; }
+        item.approach = v;
+        b.parentElement.querySelectorAll('.ap').forEach(x => { x.classList.toggle('on', x.dataset.v === v); x.setAttribute('aria-pressed', x.dataset.v === v); });
+        updateRow(item.id);
       } else if (act === 'del') {
         if (!confirm('Delete "' + item.title + '" from the list?')) return;
         const { error } = await o.sb.from('listening_items').delete().eq('id', item.id);

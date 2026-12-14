@@ -66,12 +66,13 @@
     ['French songs', 'Mandoline', 'Claude Debussy', null, 'French', 'Impressionist', 'Quick', 'Light and playful; good for quick, clear French.', 'teacher'],
     ['English and American songs', 'The Salley Gardens', 'arr. Benjamin Britten', 'Folk Song Arrangements', 'English', '20th c.', 'Slow', 'A simple folk line. Listen for a plain, warm sound.', 'teacher'],
     ['English and American songs', 'Sure on this shining night', 'Samuel Barber', null, 'English', '20th c. American', 'Moderate', 'A long, warm line over a walking piano.', 'teacher'],
-    ['Mid-century musical theater, lofted', 'Will He Like Me?', 'Jerry Bock', 'She Loves Me', 'English', '1960s', 'Moderate', 'A lofted ballad that sits in the middle and lifts gently.', 'teacher'],
-    ['Mid-century musical theater, lofted', 'Vanilla Ice Cream', 'Jerry Bock', 'She Loves Me', 'English', '1960s', 'Quick', 'A coloratura showpiece in a musical. My own find.', 'student'],
+    ['Mid-century musical theater', 'Will He Like Me?', 'Jerry Bock', 'She Loves Me', 'English', '1960s', 'Moderate', 'A ballad that sits in the middle and lifts gently.', 'teacher'],
+    ['Mid-century musical theater', 'Vanilla Ice Cream', 'Jerry Bock', 'She Loves Me', 'English', '1960s', 'Quick', 'A coloratura showpiece in a musical. My own find.', 'student'],
   ];
   items.forEach((x, n) => db.listening_items.push({
     id: 'I' + (n + 1), list_id: 'L1', category: x[0], title: x[1], composer: x[2], work: x[3], language: x[4],
     era: x[5], tempo: x[6], why_listen: x[7], source: x[8], sort_order: (n + 1) * 10,
+    approach: x[1] === 'Vanilla Ice Cream' ? 'lofted' : null,
     spotify_url: null, recording: null, jury_slot: null, jury_selection_id: null, repertoire_id: null,
   }));
   [['I1', 'student', true, 'yes', 'Love the warmth of this one.'], ['I1', 'teacher', false, 'yes', null],
@@ -127,5 +128,11 @@
     return api;
   }
 
-  window.ListeningDemo = { sb: { from: Q }, studentId: STUDENT, db };
+  // The one server function the student page calls.
+  const rpc = async (name, p) => {
+    if (name !== 'set_song_approach') return { data: null, error: { message: 'Not in the demo' } };
+    db.listening_items.find(i => i.id === p.p_item).approach = p.p_approach;
+    return { data: null, error: null };
+  };
+  window.ListeningDemo = { sb: { from: Q, rpc }, studentId: STUDENT, db };
 })();

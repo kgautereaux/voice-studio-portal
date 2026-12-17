@@ -43,6 +43,8 @@
   // A recital with two pieces chosen, about two months out.
   db.performance_events.push({ id: 'E1', student_id: STUDENT, date: ago(-60), event_type: 'recital', title: 'Studio recital', location: 'Recital Hall',
     repertoire: ['Mandoline', 'The Salley Gardens'], status: 'upcoming' });
+  // The studio's folder of recital recordings. The link is a placeholder.
+  db.studio_links = [{ key: 'recital_recordings', label: 'All studio recital recordings', url: 'https://example.com/demo-recordings-folder' }];
   db.jury_plans.push(
     { id: 'P1', student_id: STUDENT, semester: 'Fall 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-12-05', outcome: 'juried' },
     { id: 'P0', student_id: STUDENT, semester: 'Spring 2026', program_key: 'MM_Vocal_Pedagogy', status: 'planning', jury_date: '2026-05-08', outcome: 'juried' },

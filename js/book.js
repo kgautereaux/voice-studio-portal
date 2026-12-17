@@ -189,9 +189,13 @@
         o.sb.from('repertoire').select('*').eq('student_id', sid),
         o.sb.from('repertoire_events').select('*').eq('student_id', sid),
         o.sb.from('performance_events').select('id, date, event_type, title, repertoire, location, status').eq('student_id', sid).order('date'),
+        o.sb.from('studio_links').select('label, url').eq('key', 'recital_recordings').maybeSingle(),
       ]);
       S.terms = q[0].data || []; S.plans = q[1].data || []; S.book = q[2].data || []; S.events = q[3].data || [];
       S.perfs = (q[4].data || []).filter(isPerf); S.perfErr = !!q[4].error;
+      // The studio's one folder of recital recordings. Kept in the database, not
+      // in this public code. Optional: if it does not load, it is not shown.
+      S.folder = !q[5].error && q[5].data && /^https:\/\//.test(q[5].data.url) ? q[5].data : null;
       S.partial = !!(q[0].error || q[1].error || q[4].error);  // never summarize what did not load
       const pids = S.plans.map(p => p.id);
       S.sels = []; S.comments = [];
@@ -376,7 +380,8 @@
     }
 
     function render() {
-      const perf = juryHtml() + perfHtml();
+      const perf = juryHtml() + perfHtml() +
+        (S.folder ? '<p class="bk-sub"><a class="bk-music" href="' + esc(S.folder.url) + '" target="_blank" rel="noopener">' + esc(S.folder.label) + '</a></p>' : '');
       el.innerHTML = (o.perfEl ? '' : perf) + bookHtml();
       if (o.perfEl) {
         o.perfEl.innerHTML = perf || '<p class="bk-sub">Nothing scheduled.</p>';

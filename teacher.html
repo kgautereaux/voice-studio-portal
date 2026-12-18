@@ -807,7 +807,7 @@ async function renderTodayPage() {
     const nameOf = id => { const st = students.find(x => x.id === id); return st ? st.name : null; };
     const today = todayStr();
 
-    const [draftsRes, briefsRes, reflRes, diaryRes, gapsRes, movedRes] = await Promise.all([
+    const [draftsRes, briefsRes, reflRes, diaryRes, gapsRes, movedRes, planDraftsRes] = await Promise.all([
         sb.from('lesson_logs').select('id, student_id, date, approved').eq('approved', false).order('date', { ascending: false }).limit(20),
         sb.from('pre_lesson_briefs').select('id, student_id, date').eq('date', today),
         sb.from('reflections').select('*').eq('entry_type', 'lesson_reflection').order('date_submitted', { ascending: false }).limit(40),
@@ -816,8 +816,12 @@ async function renderTodayPage() {
         // Every make-up ever scheduled, open or done, so a gap on a make-up
         // date can say which lesson it was making up.
         sb.from('lesson_gaps').select('student_id, lesson_date, moved_to').eq('status', 'rescheduled').not('moved_to', 'is', null),
+        // Plans still waiting after their log was approved (review step began Dec 18 2026)
+        sb.from('practice_plans').select('id, student_id, lesson_log_id, status, lesson_logs!inner(date, approved)')
+            .in('status', ['draft', 'redraft']).eq('lesson_logs.approved', true).gte('date_generated', '2026-12-18'),
     ]);
     const drafts = (draftsRes.data || []).filter(l => nameOf(l.student_id));
+    const planDrafts = (planDraftsRes.data || []).filter(p => nameOf(p.student_id));
     const briefs = briefsRes.data || [];
     const latestRefl = {};
     (reflRes.data || []).forEach(r => { if (!latestRefl[r.student_id]) latestRefl[r.student_id] = r; });
@@ -844,7 +848,13 @@ async function renderTodayPage() {
             html += '<strong>' + escapeHtml(nameOf(l.student_id)) + '</strong><span class="text-muted">' + escapeHtml(formatShortDate(l.date)) + ' lesson log</span>';
             html += '<button class="btn-studio-action" style="margin-left: auto;" data-action-type="review-log" data-action-id="' + l.id + '" data-student-id="' + l.student_id + '">Review + Approve</button></div>';
         });
-    } else {
+    }
+    planDrafts.forEach(p => {
+        html += '<div style="display: flex; align-items: center; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--border-color); font-size: 14px;">';
+        html += '<strong>' + escapeHtml(nameOf(p.student_id)) + '</strong><span class="text-muted">' + escapeHtml(formatShortDate(p.lesson_logs.date)) + ' practice plan' + (p.status === 'redraft' ? ' (redrafting)' : '') + '</span>';
+        html += '<button class="btn-studio-action" style="margin-left: auto;" data-action-type="review-log" data-action-id="' + p.lesson_log_id + '" data-student-id="' + p.student_id + '">Review + Approve</button></div>';
+    });
+    if (!drafts.length && !planDrafts.length) {
         html += '<p class="text-muted" style="font-size: 13.5px;">Nothing waiting.</p>';
     }
     html += '</div>';
@@ -1521,6 +1531,11 @@ document.addEventListener('click', async (e) => {
     const student = students.find(s => s.id === studentId);
     const studentName = student ? student.name : 'Student';
 
+    // The practice plan is drafted from this log and reviewed with it.
+    const planRes = await sb.from('practice_plans').select('id, content, status')
+        .eq('lesson_log_id', lessonId).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    reviewPlan = planRes.data || null;
+
     // Parse JSON fields
     let repWorked = lesson.repertoire_worked;
     if (typeof repWorked === 'string') try { repWorked = JSON.parse(repWorked); } catch(e) {}
@@ -1572,6 +1587,19 @@ document.addEventListener('click', async (e) => {
         html += '<textarea class="log-edit-field" data-field="' + f.key + '" style="width: 100%; min-height: 80px; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius); font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical;">' + escapeHtml(val) + '</textarea>';
     });
 
+    // Practice plan, reviewed and released together with the log
+    html += '<div class="section-label" style="margin-top: 1.5rem;">Practice Plan</div>';
+    if (reviewPlan && reviewPlan.status === 'redraft') {
+        html += '<p class="text-muted" style="font-size: 13px;">Redrafting from your edits. It usually takes about five minutes; reopen this log then.</p>';
+    } else if (reviewPlan) {
+        const released = reviewPlan.status === 'approved' || reviewPlan.status === 'delivered';
+        html += '<p style="font-size: 12px; color: var(--text-muted); margin: 0 0 0.3rem;">' + (released ? 'Approved; your student can see it.' : 'Draft; your student will see it once you approve.') + '</p>';
+        html += '<textarea id="plan-edit-field" style="width: 100%; min-height: 260px; padding: 0.5rem; border: 1px solid var(--border-color); border-radius: var(--radius); font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical;">' + escapeHtml(reviewPlan.content || '') + '</textarea>';
+        if (!released) html += '<button id="plan-redraft-btn" data-lesson-id="' + lessonId + '" style="font-size: 12px; margin-top: 0.4rem; padding: 0.35rem 0.8rem; border-radius: 3px; background: none; border: 1px solid var(--border-color); color: var(--text-muted); cursor: pointer; font-family: inherit;">Redraft plan from my edits</button>';
+    } else {
+        html += '<p class="text-muted" style="font-size: 13px;">The practice plan is still being drafted. It usually appears within five minutes of the log; reopen this log then.</p>';
+    }
+
     // Action buttons
     html += '<div style="display: flex; gap: 0.5rem; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">';
     html += '<button id="log-save-btn" data-lesson-id="' + lessonId + '" style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.5rem 1rem; border-radius: 3px; background: var(--primary-color); color: var(--ground); border: none; cursor: pointer; font-family: inherit;">Save Changes</button>';
@@ -1598,6 +1626,8 @@ function closeLogReview() {
 // The review form shows only each exercise's name and purpose. These keep the
 // rest (pattern, category, repertoire connection) when the form is saved.
 let reviewExercises = [];
+// The practice plan shown in the review form, if one has been drafted.
+let reviewPlan = null;
 
 function exerciseLine(ex, i) {
     const name = ex.name || ex.Name || ('Exercise ' + (i+1));
@@ -1679,12 +1709,30 @@ async function saveLogEdits(lessonId, andApprove) {
     });
     updates.exercise_categories_addressed = cats;
 
+    const planField = document.getElementById('plan-edit-field');
+    const planReady = reviewPlan && reviewPlan.status !== 'redraft' && planField;
+    if (andApprove && !planReady &&
+        !confirm('The practice plan is not ready yet. Approve the lesson log now? The plan will wait for you under Needs review, and the debrief email goes out once you approve it.')) return;
+
     if (andApprove) updates.approved = true;
 
     try {
-        await sb.from('lesson_logs').update(updates).eq('id', lessonId);
+        const { error } = await sb.from('lesson_logs').update(updates).eq('id', lessonId);
+        if (error) throw error;
+        if (planReady) {
+            const planUpdates = { content: planField.value };
+            const released = reviewPlan.status === 'approved' || reviewPlan.status === 'delivered';
+            if (andApprove && !released) {
+                planUpdates.status = 'approved';
+                planUpdates.approved_at = new Date().toISOString();
+            }
+            const { error: pErr } = await sb.from('practice_plans').update(planUpdates).eq('id', reviewPlan.id);
+            if (pErr) throw pErr;
+        }
         closeLogReview();
-        showToast(andApprove ? 'Saved and approved.' : 'Changes saved.');
+        showToast(!andApprove ? 'Changes saved.'
+            : planReady ? 'Log and practice plan approved. The debrief email goes out within five minutes.'
+            : 'Log approved. Review the practice plan under Needs review when it appears.');
 
         // Refresh current view
         const activeNav = document.querySelector('.nav-item.active');
@@ -1701,7 +1749,20 @@ document.addEventListener('click', (e) => {
     if (e.target.id === 'log-save-approve-btn') {
         saveLogEdits(e.target.dataset.lessonId, true);
     }
+    if (e.target.id === 'plan-redraft-btn') {
+        redraftPlan(e.target.dataset.lessonId);
+    }
 });
+
+// Save the log edits, then send the plan back to be redrafted from them.
+async function redraftPlan(lessonId) {
+    if (!reviewPlan) return;
+    const planId = reviewPlan.id;
+    reviewPlan = null;  // so the log save leaves the old plan text alone
+    await saveLogEdits(lessonId, false);
+    const { error } = await sb.from('practice_plans').update({ status: 'redraft' }).eq('id', planId);
+    showToast(error ? 'Error: ' + error.message : 'Log saved. The plan is being redrafted from it; reopen the log in about five minutes.');
+}
 
 // Close log review with Escape key
 document.addEventListener('keydown', (e) => {
@@ -1741,7 +1802,7 @@ document.addEventListener('click', async (e) => {
         btn.style.opacity = '1';
         btn.style.cursor = 'default';
 
-        showToast('Lesson approved. Practice plan will generate shortly.');
+        showToast('Lesson approved. Review its practice plan under Needs review; the debrief email waits for that.');
     } catch (err) {
         console.error('Approval error:', err);
         btn.textContent = 'Error, retry';

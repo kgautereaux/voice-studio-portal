@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Studio Class Plan — Voice Studio</title>
+    <title>Studio Class Plan | Kayla Gautereaux Voice Studio</title>
     <link rel="stylesheet" href="css/styles.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
@@ -216,7 +216,7 @@
 
 <footer>
     <div class="container">
-        <p>Kayla Gautereaux — Voice Studio</p>
+        <p>Kayla Gautereaux Voice Studio</p>
     </div>
 </footer>
 
@@ -234,14 +234,25 @@ async function init() {
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token');
 
-    // Load all studio class plans (if token provided, show that one first; otherwise show nearest upcoming)
-    const { data: plans, error } = await sb
-        .from('studio_class_plans')
-        .select('*')
-        .order('studio_class_date');
+    // A share link (?token=...) reads the plans through a function that checks
+    // the token. Without one, only signed-in Conservatory students and the
+    // teacher can read them.
+    const readTable = () => sb.from('studio_class_plans').select('*').order('studio_class_date');
+    let { data: plans, error } = token
+        ? await sb.rpc('studio_class_plans_shared', { p_token: token })
+        : await readTable();
+    // Until the share function exists in the database, fall back to the table.
+    if (token && error) ({ data: plans, error } = await readTable());
 
     if (error || !plans || plans.length === 0) {
         document.getElementById('loading').style.display = 'none';
+        if (!token) {
+            const { data: { session } } = await sb.auth.getSession();
+            if (!session) {
+                document.getElementById('error').innerHTML =
+                    '<p>Sign in to see the studio class plan.</p><p><a href="login.html">Student login</a></p>';
+            }
+        }
         document.getElementById('error').style.display = 'block';
         return;
     }

@@ -95,6 +95,8 @@
 
   .btn { border: 0; border-radius: 4px; font: inherit; font-size: 14px; font-weight: 600; padding: 0.55rem 1.2rem; cursor: pointer; }
   .btn.student-bg { background: var(--student); color: var(--ground); }
+  .btn.ghost { background: none; border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+  .btn.ghost:hover { border-color: var(--student); color: var(--student); }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
@@ -269,6 +271,7 @@
 
   <section class="page active" id="page-dashboard">
     <h1 id="welcome-h1">Welcome</h1>
+    <div class="panel student" id="welcome-panel" hidden style="margin-bottom: 1.25rem;"></div>
     <div id="ann-strip" hidden style="background: var(--teacher-soft); border-radius: 6px; padding: 0.85rem 1.1rem; margin-bottom: 1.25rem;">
       <p class="eyebrow teacher" style="margin-bottom: 0.3rem;">From Prof. G</p>
       <div id="ann-items"></div>
@@ -605,6 +608,9 @@ async function loadAll() {
     studio: (stats && stats.data) || null,
   };
   D.selectedLesson = D.lessons.length ? D.lessons[0].id : null;
+  // Getting-started answers (new students). Missing table or row: no answers yet.
+  const intake = await sb.from('student_intake').select('*').eq('student_id', sid).maybeSingle();
+  D.intake = (intake && intake.data) || null;
 }
 
 // ============ NAV ============
@@ -703,6 +709,7 @@ function renderAll() {
 function renderDashboard() {
   document.getElementById('welcome-h1').textContent =
     'Welcome, ' + ((D.student && D.student.name) || '').split(' ')[0];
+  renderWelcome();
 
   const strip = document.getElementById('ann-strip');
   const anns = (D.ann || []).slice(0, 3);
@@ -859,6 +866,91 @@ function renderReflectPanel(lesson) {
     renderAll();
     showPage('lesson');
   });
+}
+
+// ---- Getting started: welcome and get-to-know-you, until the first lesson ----
+const INTAKE_PARTS = [
+  { title: 'Getting to know you', qs: [
+    { key: 'name_pronouns', q: 'What name and pronouns do you use?', rows: 1 },
+    { key: 'story', q: "What's your singing story so far?", hint: 'Lessons, choirs, shows, or time away from singing, whatever feels relevant.', rows: 3 },
+    { key: 'love', q: 'What do you love to sing?', rows: 2 },
+    { key: 'now', q: 'Where do you sing right now?', hint: 'Choir, shows, gigs, church, the car or the shower all count.', rows: 2 },
+    { key: 'voice_health', q: 'Is there anything about your voice or health you would like me to know?', rows: 2 },
+    { key: 'learning', q: 'What helps you learn?', hint: 'For example demonstrations, explanations, imagery, written notes, or time to try things on your own.', rows: 2 },
+  ] },
+  { title: 'Goals', qs: [
+    { key: 'goals', q: 'What would you like to be different about your singing a few months from now?', rows: 3 },
+    { key: 'upcoming', q: 'Do you have any performances or auditions coming up?', hint: 'Include dates if you know them.', rows: 2 },
+    { key: 'like', q: "What's one thing you already like about your voice?", rows: 2 },
+  ] },
+];
+let intakeCollapsed = false;  // "Not now" folds it away for this visit only
+let intakeEditing = false;
+
+function renderWelcome() {
+  const el = document.getElementById('welcome-panel');
+  // New means no lessons yet. After the first lesson the panel goes away.
+  if (D.lessons.length) { el.hidden = true; return; }
+  el.hidden = false;
+  const a = (D.intake && D.intake.answers) || {};
+  const sent = !!(D.intake && D.intake.submitted_at);
+  const intro = '<p class="eyebrow student">Getting started</p><h2>Welcome to the studio portal</h2>' +
+    '<p style="margin-top: 0.6rem;">This is where our work between lessons lives. After each lesson you\'ll find my notes and a practice plan here, and a place to write a short reflection. You can use as much or as little of it as you find helpful. It will be fairly empty before our first lesson.</p>';
+
+  if (readOnly()) {
+    const rows = INTAKE_PARTS.flatMap(p => p.qs).filter(q => a[q.key]);
+    el.innerHTML = intro + '<h3>' + (sent ? 'Their answers' : rows.length ? 'Saved, not sent yet' : 'Not started yet') + '</h3>' +
+      rows.map(q => '<p><strong>' + escapeHtml(q.q) + '</strong><br>' + escapeHtml(a[q.key]) + '</p>').join('');
+    return;
+  }
+  if (sent && !intakeEditing) {
+    el.innerHTML = intro + '<div class="submitted">Thank you for telling me about yourself! I\'ll read it before our first lesson.</div>' +
+      '<p style="margin: 0.8rem 0 0;"><button class="btn ghost" id="intake-edit">Edit your answers</button></p>';
+    document.getElementById('intake-edit').addEventListener('click', () => { intakeEditing = true; renderWelcome(); });
+    return;
+  }
+  if (intakeCollapsed) {
+    el.innerHTML = '<p style="margin: 0;"><strong>Before our first lesson,</strong> I\'d love to know a little about you. ' +
+      '<button class="btn ghost" id="intake-open" style="margin-left: 0.4rem;">Open</button></p>';
+    document.getElementById('intake-open').addEventListener('click', () => { intakeCollapsed = false; renderWelcome(); });
+    return;
+  }
+  let form = '<p>Before we meet, I\'d love to know a little about you. Every question is optional, and you can save your answers and come back later.</p><form id="intake-form">';
+  INTAKE_PARTS.forEach(p => {
+    form += '<p class="eyebrow student" style="margin: 1.5rem 0 0.8rem;">' + escapeHtml(p.title) + '</p>';
+    p.qs.forEach(q => {
+      form += '<label for="intake-' + q.key + '">' + escapeHtml(q.q) + (q.hint ? '<span class="hint">' + escapeHtml(q.hint) + '</span>' : '') + '</label>' +
+        '<textarea id="intake-' + q.key + '" rows="' + q.rows + '">' + escapeHtml(a[q.key] || '') + '</textarea>';
+    });
+  });
+  form += '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">' +
+    '<button type="submit" class="btn student-bg">' + (sent ? 'Save changes' : 'Send to Prof. G') + '</button>' +
+    (sent ? '' : '<button type="button" class="btn ghost" id="intake-save">Save for later</button><button type="button" class="btn ghost" id="intake-later">Not now</button>') +
+    '</div></form>';
+  el.innerHTML = intro + form;
+  document.getElementById('intake-form').addEventListener('submit', e => { e.preventDefault(); saveIntake(true); });
+  if (!sent) {
+    document.getElementById('intake-save').addEventListener('click', () => saveIntake(false));
+    document.getElementById('intake-later').addEventListener('click', () => { intakeCollapsed = true; renderWelcome(); });
+  }
+}
+
+async function saveIntake(send) {
+  if (readOnly()) { showToast('Read-only view: submissions are disabled.'); return; }
+  const answers = {};
+  INTAKE_PARTS.flatMap(p => p.qs).forEach(q => {
+    const v = document.getElementById('intake-' + q.key).value.trim();
+    if (v) answers[q.key] = v;
+  });
+  const row = { student_id: currentUser.id, answers, updated_at: new Date().toISOString() };
+  const wasSent = D.intake && D.intake.submitted_at;
+  if (send) row.submitted_at = wasSent || new Date().toISOString();
+  const { error } = await sb.from('student_intake').upsert(row);
+  if (error) { showToast('Error: ' + error.message); return; }
+  D.intake = Object.assign({}, D.intake || {}, row);
+  intakeEditing = false;
+  showToast(!send ? 'Saved. You can come back to it anytime.' : wasSent ? 'Changes saved' : 'Sent. Thank you!');
+  renderWelcome();
 }
 
 // ---- Practice room ----

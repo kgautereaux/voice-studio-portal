@@ -1155,6 +1155,21 @@ async function updateInboxBadge() {
     } catch (e) { /* table may not exist yet */ }
 }
 
+// Getting-started answers a new student writes on the dashboard before the
+// first lesson. Keys and wording match INTAKE_PARTS in dashboard.html.
+const INTAKE_QS = [
+    ['name_pronouns', 'Name and pronouns'], ['story', 'Singing story so far'], ['love', 'Loves to sing'],
+    ['now', 'Sings now'], ['voice_health', 'Voice or health'], ['learning', 'What helps them learn'],
+    ['goals', 'A few months from now'], ['upcoming', 'Performances or auditions coming up'], ['like', 'Already likes about their voice'],
+];
+function intakeHtml(x) {
+    const a = (x && x.answers) || {};
+    const rows = INTAKE_QS.filter(([k]) => a[k]);
+    if (!rows.length) return '';
+    return '<h3 class="hub-h">Getting to know them' + (x.submitted_at ? '' : ' <span class="text-muted" style="font-weight: 400;">(saved, not sent yet)</span>') + '</h3>' +
+        rows.map(([k, label]) => '<p style="font-size: 13.5px; margin: 0 0 0.4rem;"><strong>' + label + ':</strong> ' + escapeHtml(a[k]) + '</p>').join('');
+}
+
 // ---- Students hub helpers: jury slots, charts, goals ----
 // Same rule as the title on the student's own goals panel.
 const goalsTerm = () => (new Date().getMonth() >= 7 ? 'Fall ' : 'Spring ') + new Date().getFullYear();
@@ -1214,7 +1229,7 @@ async function renderStudentsHub() {
     const today = todayStr();
     const since14 = addDaysStr(today, -13);
 
-    const [logsR, reflR, diaryR, ckR, jtR, jpR, jsR, peR, archR] = await Promise.all([
+    const [logsR, reflR, diaryR, ckR, jtR, jpR, jsR, peR, archR, intakeR] = await Promise.all([
         sb.from('lesson_logs').select('id, student_id, date, approved, repertoire_worked').order('date', { ascending: false }),
         sb.from('reflections').select('*').eq('entry_type', 'lesson_reflection').order('date_submitted', { ascending: false }),
         sb.from('voice_use_logs').select('*').gte('log_date', since14),
@@ -1224,7 +1239,10 @@ async function renderStudentsHub() {
         sb.from('jury_selections').select('id, jury_plan_id, requirement_slot, status'),
         sb.from('performance_events').select('student_id, date, event_type, title, repertoire, status').gte('date', today).not('student_id', 'is', null),
         sb.from('students').select('*').neq('status', 'active').order('name'),
+        sb.from('student_intake').select('*'),
     ]);
+    const intakeBy = {};
+    (intakeR.data || []).forEach(x => { intakeBy[x.student_id] = x; });
     const logs = logsR.data || [], refls = reflR.data || [];
     const diary = diaryR.data || [], cks = ckR.data || [], archived = archR.data || [];
     const jplans = jpR.data || [], jsels = jsR.data || [], term = Book.focusTerm(jtR.data || []);
@@ -1295,6 +1313,7 @@ async function renderStudentsHub() {
             (reflAfter && reflAfter.questions ? '<div class="ask"><b>They ask:</b> ' + escapeHtml(reflAfter.questions) + '</div>' : '') +
             flags.map(f => '<p class="flag" style="font-size: 13.5px; margin: 0 0 0.3rem;">' + escapeHtml(f) + '</p>').join('') +
             (reflAfter && reflAfter.risk_taken ? '<p style="font-size: 13.5px;"><strong>Risk taken:</strong> ' + escapeHtml(reflAfter.risk_taken) + '</p>' : '') +
+            intakeHtml(intakeBy[s.id]) +
             // Order set by KG: goals, repertoire with the listening list, performances, lesson logs.
             '<h3 class="hub-h">' + goalsTerm() + ' goals</h3>' +
             '<div class="goals-edit"><textarea rows="3" class="goals-text" data-student-id="' + s.id + '">' + escapeHtml(s.goals || '') + '</textarea>' +

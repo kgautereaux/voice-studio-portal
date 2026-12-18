@@ -359,6 +359,37 @@
   <section class="page active" id="page-dashboard">
     <h1>Welcome, Riley</h1>
 
+    <details class="panel student" id="demo-welcome" style="margin-bottom: 1.25rem;">
+      <summary style="cursor: pointer; font-size: 14px; font-weight: 600;">What a new student sees before the first lesson</summary>
+      <p class="eyebrow student" style="margin-top: 1rem;">Getting started</p>
+      <h2>Welcome to the studio portal</h2>
+      <p style="margin-top: 0.6rem;">This is where our work between lessons lives. After each lesson you&#39;ll find my notes and a practice plan here, and a place to write a short reflection. You can use as much or as little of it as you find helpful. It will be fairly empty before our first lesson.</p>
+      <p>Before we meet, I&#39;d love to know a little about you. Every question is optional, and you can save your answers and come back later.</p>
+      <form id="demo-intake">
+        <p class="eyebrow student" style="margin: 1.5rem 0 0.8rem;">Getting to know you</p>
+        <label for="dq1">What name and pronouns do you use?</label>
+        <textarea id="dq1" rows="1"></textarea>
+        <label for="dq2">What&#39;s your singing story so far?<span class="hint">Lessons, choirs, shows, or time away from singing, whatever feels relevant.</span></label>
+        <textarea id="dq2" rows="3"></textarea>
+        <label for="dq3">What do you love to sing?</label>
+        <textarea id="dq3" rows="2"></textarea>
+        <label for="dq4">Where do you sing right now?<span class="hint">Choir, shows, gigs, church, the car or the shower all count.</span></label>
+        <textarea id="dq4" rows="2"></textarea>
+        <label for="dq5">Is there anything about your voice or health you would like me to know?</label>
+        <textarea id="dq5" rows="2"></textarea>
+        <label for="dq6">What helps you learn?<span class="hint">For example demonstrations, explanations, imagery, written notes, or time to try things on your own.</span></label>
+        <textarea id="dq6" rows="2"></textarea>
+        <p class="eyebrow student" style="margin: 1.5rem 0 0.8rem;">Goals</p>
+        <label for="dq7">What would you like to be different about your singing a few months from now?</label>
+        <textarea id="dq7" rows="3"></textarea>
+        <label for="dq8">Do you have any performances or auditions coming up?<span class="hint">Include dates if you know them.</span></label>
+        <textarea id="dq8" rows="2"></textarea>
+        <label for="dq9">What&#39;s one thing you already like about your voice?</label>
+        <textarea id="dq9" rows="2"></textarea>
+        <button type="submit" class="btn student-bg">Send to Prof. G</button>
+      </form>
+    </details>
+
     <div style="background: var(--teacher-soft); border-radius: 6px; padding: 0.85rem 1.1rem; margin-bottom: 1.25rem;">
       <p class="eyebrow teacher" style="margin-bottom: 0.3rem;">From Prof. G</p>
       <p style="margin: 0 0 0.35rem; font-size: 14px;"><span style="color: var(--teacher); font-variant-numeric: tabular-nums; font-size: 12.5px;">Oct 5</span> &nbsp;<strong>NATS student auditions</strong> Open Nov 1. Tell me by Friday if you want to enter.</p>
@@ -1124,6 +1155,10 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
   }
+  document.getElementById('demo-intake').addEventListener('submit', e => {
+    e.preventDefault();
+    showToast('In the real portal this sends your answers to Prof. G. The panel goes away after the first lesson.');
+  });
   document.getElementById('issue-fab').addEventListener('click', () => {
     showToast('In the real portal this opens the issue report form.');
   });

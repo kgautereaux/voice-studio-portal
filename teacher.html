@@ -1255,7 +1255,7 @@ async function renderStudentsHub() {
         // Repertoire book, and juries and performances in their own section
         // (both js/book.js), mounted when the row opens
         const repHtml = '<h3 class="hub-h">Repertoire</h3>' +
-            '<div class="book-mount" data-student-id="' + s.id + '" data-pk="' + (programKeyFor(s) || '') + '" data-first="' + escapeHtml((s.name || '').split(' ')[0]) + '"><p class="meta">Loading...</p></div>';
+            '<div class="book-mount" data-student-id="' + s.id + '" data-kind="' + (s.kind === 'private' ? 'private' : '') + '" data-pk="' + (programKeyFor(s) || '') + '" data-first="' + escapeHtml((s.name || '').split(' ')[0]) + '"><p class="meta">Loading...</p></div>';
 
         // Analytics
         // Jury history is drawn into this section by the book; with no logs and
@@ -1325,7 +1325,7 @@ async function renderStudentsHub() {
             const bm = body.querySelector('.book-mount');
             if (!bm.dataset.mounted) {
                 bm.dataset.mounted = '1';
-                Book.mount(bm, { sb, studentId: id, role: 'teacher', programKey: bm.dataset.pk || null, firstName: bm.dataset.first, toast: showToast,
+                Book.mount(bm, { sb, studentId: id, role: 'teacher', programKey: bm.dataset.pk || null, private: bm.dataset.kind === 'private', firstName: bm.dataset.first, toast: showToast,
                     perfEl: body.querySelector('.perf-mount'), historyEl: body.querySelector('.jury-hist'), onSummary: jury => table.update(id, { jury }) });
             }
         },

@@ -793,7 +793,7 @@
       const bm = body.querySelector('.book-mount');
       if (!bm || bm.dataset.mounted) return;
       bm.dataset.mounted = '1';
-      Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher',
+      Book.mount(bm, { sb: ListeningDemo.sb, studentId: ListeningDemo.studentId, role: 'teacher', private: bm.dataset.kind === 'private',
         programKey: 'MM_Vocal_Pedagogy', firstName: bm.dataset.first, toast: showToast,
         perfEl: body.querySelector('.perf-mount'), historyEl: body.querySelector('.jury-hist'), onSummary: jury => table.update(id, { jury }) });
     },

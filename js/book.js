@@ -273,6 +273,8 @@
     }
 
     function juryHtml() {
+      // Private clients have no juries; the jury layer is a Conservatory thing.
+      if (o.private) return '';
       const first = (o.firstName || '').trim();
       let h = '';
       // Incomplete juries carry forward to their make-up date.
@@ -396,7 +398,7 @@
     }
 
     async function refresh() {
-      try { await load(); render(); if (o.onSummary) o.onSummary(S.partial ? null : juryStatus(S.focus, S.plans, S.sels, S.perfs)); }
+      try { await load(); render(); if (o.onSummary) o.onSummary(S.partial ? null : juryStatus(o.private ? null : S.focus, o.private ? [] : S.plans, S.sels, S.perfs)); }
       catch (e) { roots.forEach(r => { r.innerHTML = '<p class="bk-sub">Could not load ' + (r === el ? 'the repertoire book' : 'performances') + '.</p>'; }); console.error(e); }
     }
 

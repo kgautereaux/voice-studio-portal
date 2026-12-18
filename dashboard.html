@@ -447,7 +447,7 @@
         <h2 id="goals-title">Goals</h2>
         <div id="goals-content"><p class="meta">No semester goals recorded yet.</p></div>
       </div>
-      <div class="panel neutral">
+      <div class="panel neutral" id="jury-panel">
         <h2>Juries</h2>
         <div id="jury-content"><p class="meta">No jury records yet.</p></div>
       </div>
@@ -1052,6 +1052,7 @@ function renderRepertoire() {
   book = Book.mount(document.getElementById('book-mount'), {
     sb, studentId: dataStudentId(), role: 'student', readOnly: readOnly(),
     programKey: Listening.programKeyFor(D.student && D.student.degree_program),
+    private: !!(D.student && D.student.kind === 'private'),
     toast: showToast, perfEl: document.getElementById('perf-mount'),
     onPerf: any => { document.getElementById('perf-panel').hidden = !any; },
     onChange: async () => { await loadAll(); renderDashboard(); },
@@ -1205,6 +1206,8 @@ function renderGoalsJuries() {
       '<ul>' + items.map(g => '<li>' + escapeHtml(g.replace(/^[-*]\s*/, '')) + '</li>').join('') + '</ul>';
   }
   const jc = document.getElementById('jury-content');
+  // Private clients have no juries, so the panel stays out of their way.
+  document.getElementById('jury-panel').hidden = !!(D.student && D.student.kind === 'private');
   const notes = Book.juryCommentsHtml(D.juryNotes);
   if (notes) jc.innerHTML = notes;
   if (D.jury.length) {

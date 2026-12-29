@@ -79,6 +79,16 @@
   .panel.neutral { border-top: 3px solid var(--line); }
   .panel h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.2rem; }
   .panel .meta { font-size: 12.5px; color: var(--muted); margin: 0 0 1rem; font-variant-numeric: tabular-nums; }
+  .next-lesson { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--teacher);
+    border-radius: 6px; padding: 1rem 1.4rem; margin-bottom: 1.25rem; }
+  .next-lesson.open { background: var(--teacher-soft); }
+  .next-lesson .when { display: block; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .next-lesson .sub { display: block; font-size: 13px; color: var(--muted); margin-top: 0.2rem; }
+  .next-lesson .sub a { color: var(--teacher); text-underline-offset: 2px; }
+  .next-lesson .btn { text-decoration: none; display: inline-block; }
+  .book-line { margin: 1.75rem 0 0; font-size: 13px; color: var(--muted); }
+  .book-line a { color: inherit; text-underline-offset: 2px; }
   .panel h3 { font-size: 13px; font-weight: 600; margin: 1.3rem 0 0.4rem; }
   .panel p { margin: 0 0 0.75rem; font-size: 14px; }
   .panel ul { margin: 0 0 0.75rem; padding-left: 1.1rem; font-size: 14px; }
@@ -95,6 +105,7 @@
 
   .btn { border: 0; border-radius: 4px; font: inherit; font-size: 14px; font-weight: 600; padding: 0.55rem 1.2rem; cursor: pointer; }
   .btn.student-bg { background: var(--student); color: var(--ground); }
+  .btn.teacher-bg { background: var(--teacher); color: var(--ground); }
   .btn.ghost { background: none; border: 1px solid var(--line); color: var(--ink); font-weight: 500; }
   .btn.ghost:hover { border-color: var(--student); color: var(--student); }
   .btn:disabled { opacity: 0.5; cursor: default; }
@@ -276,6 +287,7 @@
       <p class="eyebrow teacher" style="margin-bottom: 0.3rem;">From Prof. G</p>
       <div id="ann-items"></div>
     </div>
+    <div class="next-lesson" id="next-lesson" hidden></div>
     <div class="cards">
       <div class="card" data-page="lesson" tabindex="0" role="button" aria-label="Open Lesson">
         <p class="eyebrow teacher">Lesson loop</p>
@@ -310,6 +322,7 @@
         </div>
       </div>
     </div>
+    <p class="book-line" id="book-line">Booking a private lesson? <a href="index.html#book">See open times</a></p>
   </section>
 
   <section class="page" id="page-lesson">
@@ -611,6 +624,12 @@ async function loadAll() {
   // Getting-started answers (new students). Missing table or row: no answers yet.
   const intake = await sb.from('student_intake').select('*').eq('student_id', sid).maybeSingle();
   D.intake = (intake && intake.data) || null;
+  // Upcoming lessons, refreshed from the calendar every 15 minutes.
+  // If the table cannot be read, the Next lesson card stays hidden.
+  const up = await sb.from('upcoming_lessons').select('starts_at, duration_minutes, format')
+    .eq('student_id', sid).gte('starts_at', new Date(Date.now() - 30 * 60000).toISOString())
+    .order('starts_at').limit(3);
+  D.upcoming = (up && !up.error) ? (up.data || []) : null;
 }
 
 // ============ NAV ============
@@ -706,10 +725,51 @@ function renderAll() {
   renderAnalytics();
 }
 
+// Next lesson: the first thing on the Dashboard. Booked: when it is and how
+// to reschedule (Conservatory students email Prof. G; private clients use
+// their booking confirmation). Nothing booked: private clients get a booking
+// button; Conservatory students see nothing until the calendar has a lesson.
+function renderNextLesson() {
+  const box = document.getElementById('next-lesson');
+  const bookLine = document.getElementById('book-line');
+  const priv = !!(D.student && D.student.kind === 'private');
+  box.hidden = true; box.classList.remove('open'); bookLine.hidden = false;
+  if (D.upcoming === null) return;
+  const next = D.upcoming[0];
+  if (next) {
+    const t = new Date(next.starts_at);
+    const tz = { timeZone: 'America/New_York' };
+    const day = t.toLocaleDateString('en-US', { ...tz, weekday: 'short', month: 'short', day: 'numeric' });
+    const time = t.toLocaleTimeString('en-US', { ...tz, hour: 'numeric', minute: '2-digit' });
+    const bits = [];
+    if (next.format === 'online') bits.push('Online');
+    if (next.format === 'in_person') bits.push('In person');
+    if (next.duration_minutes) bits.push(next.duration_minutes + ' min');
+    const subject = encodeURIComponent('Rescheduling my lesson on ' + day);
+    const resched = priv
+      ? 'Need to reschedule? Use the link in your booking confirmation email.'
+      : 'Need to reschedule? <a href="mailto:kgautereaux@berklee.edu?subject=' + subject + '">Email Prof. G</a>';
+    box.innerHTML = '<div><p class="eyebrow teacher">Next lesson</p>' +
+      '<span class="when">' + escapeHtml(day + ' · ' + time) + '</span>' +
+      (bits.length ? '<span class="sub">' + escapeHtml(bits.join(' · ')) + '</span>' : '') +
+      '<span class="sub">' + resched + '</span></div>';
+    box.hidden = false;
+  } else if (priv) {
+    box.classList.add('open');
+    box.innerHTML = '<div><p class="eyebrow teacher">Next lesson</p>' +
+      '<span class="when">No lesson booked yet</span>' +
+      '<span class="sub" style="color: var(--ink);">Pick a time that works for you.</span></div>' +
+      '<a class="btn teacher-bg" href="index.html#book">Book your next lesson</a>';
+    box.hidden = false;
+    bookLine.hidden = true;
+  }
+}
+
 function renderDashboard() {
   document.getElementById('welcome-h1').textContent =
     'Welcome, ' + ((D.student && D.student.name) || '').split(' ')[0];
   renderWelcome();
+  renderNextLesson();
 
   const strip = document.getElementById('ann-strip');
   const anns = (D.ann || []).slice(0, 3);

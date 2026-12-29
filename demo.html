@@ -139,6 +139,16 @@
   .panel.student { border-top: 3px solid var(--student); }
   .panel h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.2rem; }
   .panel .meta { font-size: 12.5px; color: var(--muted); margin: 0 0 1rem; font-variant-numeric: tabular-nums; }
+  .next-lesson { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem 1.25rem; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--teacher);
+    border-radius: 6px; padding: 1rem 1.4rem; margin-bottom: 1.25rem; }
+  .next-lesson.open { background: var(--teacher-soft); }
+  .next-lesson .when { display: block; font-size: 19px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .next-lesson .sub { display: block; font-size: 13px; color: var(--muted); margin-top: 0.2rem; }
+  .next-lesson .sub a { color: var(--teacher); text-underline-offset: 2px; }
+  .next-lesson .btn { text-decoration: none; display: inline-block; }
+  .book-line { margin: 1.75rem 0 0; font-size: 13px; color: var(--muted); }
+  .book-line a { color: inherit; text-underline-offset: 2px; }
   .panel h3 { font-size: 13px; font-weight: 600; margin: 1.3rem 0 0.4rem; }
   .panel p { margin: 0 0 0.75rem; font-size: 14px; }
   .panel ul { margin: 0 0 0.75rem; padding-left: 1.1rem; font-size: 14px; }
@@ -396,6 +406,13 @@
       <p style="margin: 0; font-size: 14px;"><span style="color: var(--teacher); font-variant-numeric: tabular-nums; font-size: 12.5px;">Oct 1</span> &nbsp;<strong>Studio class</strong> Oct 17, 4:00, T405. Bring one piece in progress, any phase.</p>
     </div>
 
+    <div class="next-lesson">
+      <div><p class="eyebrow teacher">Next lesson</p>
+        <span class="when">Thu, Oct 9 · 2:00 PM</span>
+        <span class="sub">60 min</span>
+        <span class="sub">Need to reschedule? <a href="#" onclick="return false;">Email Prof. G</a></span></div>
+    </div>
+
     <div class="cards">
       <div class="card" data-page="lesson" tabindex="0" role="button" aria-label="Open the Lesson loop">
         <p class="eyebrow teacher">Lesson loop</p>
@@ -433,6 +450,7 @@
         </div>
       </div>
     </div>
+    <p class="book-line">Booking a private lesson? <a href="index.html#book">See open times</a></p>
   </section>
 
   <!-- ================= LESSON ================= -->

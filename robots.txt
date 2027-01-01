@@ -1,0 +1,10 @@
+# The portal's signed-in pages are kept out of search by a noindex meta tag on
+# each one, not by a Disallow here. That is deliberate: a crawler has to fetch a
+# page to see its noindex, so these must stay crawlable. Do not add Disallow
+# rules for login.html, dashboard.html, teacher.html, pianist.html or
+# studio-class.html: it would hide the noindex and let the bare URLs be indexed.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://studio.kaylagautereaux.com/sitemap.xml
